@@ -60,6 +60,34 @@ const device = {
   platform: "ANDROID" as const,
 };
 
+it("accepts legacy chat DTO and paginated history without losing the recipient pair", async () => {
+  const message = { body: "Mensagem 201", createdAt: "2026-11-22T12:00:00.000Z", id: "201", isMine: false, senderName: "Teacher" };
+  const fetcher = jest.fn()
+    .mockResolvedValueOnce(jsonResponse(200, { ok: true, messages: [message] }))
+    .mockResolvedValueOnce(jsonResponse(200, { ok: true, messages: [message], nextBefore: "cursor-200" }));
+  const client = createMobileApiClient({ baseUrl: "https://candy.example", fetcher, getDeviceIdentity: async () => device, sessionStore: createMemoryStore(sessionPayload()).store });
+  const pair = { studentProfileId: "student", teacherProfileId: "teacher" };
+  await expect(client.getChatMessages(pair)).resolves.toEqual([message]);
+  await expect(client.getChatMessagesPage({ ...pair, before: "cursor-201" })).resolves.toEqual({ messages: [message], nextBefore: "cursor-200" });
+  const requested = new URL(fetcher.mock.calls[1]![0]);
+  expect(new URL(fetcher.mock.calls[0]![0]).searchParams.get("pagination")).toBeNull();
+  expect(requested.searchParams.get("pagination")).toBe("1");
+  expect(requested.searchParams.get("before")).toBe("cursor-201");
+  expect(requested.searchParams.get("studentProfileId")).toBe("student");
+  expect(requested.searchParams.get("teacherProfileId")).toBe("teacher");
+});
+
+it("queries absent monthly payments and opens January 2027 with explicit confirmation", async () => {
+  const fetcher = jest.fn()
+    .mockResolvedValueOnce(jsonResponse(200, { ok: true, students: [], nextCursor: "next" }))
+    .mockResolvedValueOnce(jsonResponse(201, { ok: true, created: true, paymentId: "payment-2027", message: "Mensalidade aberta." }));
+  const client = createMobileApiClient({ baseUrl: "https://candy.example", fetcher, getDeviceIdentity: async () => device, sessionStore: createMemoryStore(sessionPayload()).store });
+  await expect(client.getAdminFinancePeriodCandidates({ year: 2027, month: 1, unit: "ALL" })).resolves.toMatchObject({ students: [], nextCursor: "next" });
+  const input = { year: 2027, month: 1, studentId: "financial-student", confirmCreate: true as const };
+  await expect(client.openAdminFinancePeriod(input)).resolves.toMatchObject({ created: true, paymentId: "payment-2027" });
+  expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual(input);
+});
+
 describe("MobileApiClient", () => {
   it("signs in without persisting the password", async () => {
     const memory = createMemoryStore();

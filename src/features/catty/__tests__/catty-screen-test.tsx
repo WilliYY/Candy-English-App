@@ -1,10 +1,27 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { PropsWithChildren } from "react";
 
 import { CattyScreen } from "@/features/catty/catty-screen";
 
 describe("CattyScreen", () => {
+  it("keeps loaded history on failure and recovers without presenting it as empty", async () => {
+    const messages = [{ from: "catty" as const, id: "catty-previous", text: "Previous conversation" }];
+    const getCattyHistory = jest.fn().mockResolvedValueOnce(messages).mockRejectedValueOnce(new Error("Historico indisponivel")).mockResolvedValue(messages);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false }, mutations: { gcTime: Infinity, retry: false } } });
+    function Wrapper({ children }: PropsWithChildren) { return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>; }
+    const view = await render(<CattyScreen client={{ getCattyHistory, sendCattyMessage: jest.fn() }} onBack={jest.fn()} role="STUDENT" />, { wrapper: Wrapper });
+    await view.findByText("Previous conversation");
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["catty-history"] }); });
+    await view.findByText("Historico indisponivel");
+    expect(view.getByText("Previous conversation")).toBeTruthy();
+    expect(view.queryByText("Miauw! Vamos aprender juntas?")).toBeNull();
+    await fireEvent.press(view.getByText("Tentar novamente"));
+    await waitFor(() => expect(view.queryByText("Historico indisponivel")).toBeNull());
+    expect(view.getByText("Previous conversation")).toBeTruthy();
+    await view.unmount();
+    queryClient.clear();
+  });
   it("loads protected history and sends a student message", async () => {
     const getCattyHistory = jest.fn(async () => [
       { from: "catty" as const, id: "catty-1", text: "Hello! = Ola!" },

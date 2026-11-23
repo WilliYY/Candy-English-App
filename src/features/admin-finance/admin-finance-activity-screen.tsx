@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,7 @@ import type {
   MobileAdminFinanceUnit,
 } from "@/lib/api/admin-finance-contracts";
 import { getMobileApi } from "@/lib/api/mobile-api";
+import { ApiError } from "@/lib/api/mobile-api-client";
 
 type Client = Pick<
   ReturnType<typeof getMobileApi>,
@@ -59,12 +60,14 @@ function ActivityContent({
   month,
   unit,
   year,
+  onLockedChange,
 }: {
   activity: MobileAdminFinanceActivity;
   api: Client;
   month: number;
   unit: NonNullable<AdminFinanceActivityInput["unit"]>;
   year: number;
+  onLockedChange: (locked: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [itemName, setItemName] = useState("");
@@ -80,24 +83,23 @@ function ActivityContent({
   const [operationId, setOperationId] = useState(() => Crypto.randomUUID());
   const [validationError, setValidationError] = useState("");
   const [success, setSuccess] = useState("");
+  const [locked, setLocked] = useState(false);
+  const attempt = useRef<Parameters<Client["createAdminFinanceExpense"]>[0] | null>(null);
+  const sending = useRef(false);
+  const confirmed = useRef(false);
+  function releaseAttempt() {
+    attempt.current = null;
+    confirmed.current = false;
+    setLocked(false);
+    onLockedChange(false);
+  }
   const mutation = useMutation({
     mutationFn: () => {
-      const amountCents = parseBrlToCents(amount);
-      if (!amountCents) throw new Error("Informe um valor valido.");
-      return api.createAdminFinanceExpense({
-        actorName: actorName.trim(),
-        amountCents,
-        confirmCreate: true,
-        itemName: itemName.trim(),
-        month,
-        note: note.trim() || null,
-        operationId,
-        purchasedAt,
-        unit: expenseUnit,
-        year,
-      });
+      if (!attempt.current) throw new Error("Confirme o gasto antes de enviar.");
+      return api.createAdminFinanceExpense(attempt.current);
     },
     onSuccess: async (result) => {
+      releaseAttempt();
       setItemName("");
       setAmount("");
       setNote("");
@@ -108,9 +110,14 @@ function ActivityContent({
         queryClient.invalidateQueries({ queryKey: ["admin-finance"] }),
       ]);
     },
+    onError: (error) => {
+      if (error instanceof ApiError && [400, 403, 404, 422].includes(error.status)) releaseAttempt();
+    },
+    onSettled: () => { sending.current = false; },
   });
 
   function renewAttempt() {
+    if (attempt.current) return;
     setOperationId(Crypto.randomUUID());
     setValidationError("");
     setSuccess("");
@@ -118,6 +125,13 @@ function ActivityContent({
   }
 
   function confirmCreate() {
+    if (sending.current) return;
+    if (attempt.current) {
+      if (!confirmed.current) return;
+      sending.current = true;
+      mutation.mutate();
+      return;
+    }
     const amountCents = parseBrlToCents(amount);
     if (!itemName.trim() || !actorName.trim()) {
       setValidationError("Informe o gasto e quem pagou.");
@@ -137,13 +151,26 @@ function ActivityContent({
       return;
     }
     setValidationError("");
+    attempt.current = {
+      actorName: actorName.trim(), amountCents, confirmCreate: true,
+      itemName: itemName.trim(), month, note: note.trim() || null,
+      operationId, purchasedAt, unit: expenseUnit, year,
+    };
+    setLocked(true);
+    onLockedChange(true);
     Alert.alert(
       "Registrar gasto?",
       `${itemName.trim()} · ${formatMoney(amountCents)} · ${unitLabels[expenseUnit]}. Esta informacao tambem aparecera no site.`,
       [
-        { style: "cancel", text: "Cancelar" },
-        { text: "Confirmar", onPress: () => mutation.mutate() },
+        { style: "cancel", text: "Cancelar", onPress: releaseAttempt },
+        { text: "Confirmar", onPress: () => {
+          if (sending.current || !attempt.current) return;
+          confirmed.current = true;
+          sending.current = true;
+          mutation.mutate();
+        } },
       ],
+      { cancelable: false },
     );
   }
 
@@ -151,25 +178,26 @@ function ActivityContent({
     <>
       <Text style={styles.sectionTitle}>Novo gasto</Text>
       <Text style={styles.formLabel}>GASTO</Text>
-      <TextInput accessibilityLabel="Nome do gasto" maxLength={160} onChangeText={(value) => { setItemName(value); renewAttempt(); }} placeholder="Ex.: Internet" style={styles.formInput} value={itemName} />
+      <TextInput accessibilityLabel="Nome do gasto" maxLength={160} editable={!locked} onChangeText={(value) => { if (attempt.current) return; setItemName(value); renewAttempt(); }} placeholder="Ex.: Internet" style={styles.formInput} value={itemName} />
       <Text style={styles.formLabel}>QUEM PAGOU</Text>
-      <TextInput accessibilityLabel="Quem pagou" maxLength={120} onChangeText={(value) => { setActorName(value); renewAttempt(); }} placeholder="Nome do responsavel" style={styles.formInput} value={actorName} />
+      <TextInput accessibilityLabel="Quem pagou" maxLength={120} editable={!locked} onChangeText={(value) => { if (attempt.current) return; setActorName(value); renewAttempt(); }} placeholder="Nome do responsavel" style={styles.formInput} value={actorName} />
       <Text style={styles.formLabel}>VALOR</Text>
-      <TextInput accessibilityLabel="Valor do gasto" inputMode="decimal" onChangeText={(value) => { setAmount(value); renewAttempt(); }} placeholder="129,90" style={styles.formInput} value={amount} />
+      <TextInput accessibilityLabel="Valor do gasto" inputMode="decimal" editable={!locked} onChangeText={(value) => { if (attempt.current) return; setAmount(value); renewAttempt(); }} placeholder="129,90" style={styles.formInput} value={amount} />
       <Text style={styles.formLabel}>DATA DA COMPRA</Text>
-      <TextInput accessibilityLabel="Data da compra" autoCapitalize="none" onChangeText={(value) => { setPurchasedAt(value); renewAttempt(); }} placeholder="AAAA-MM-DD" style={styles.formInput} value={purchasedAt} />
+      <TextInput accessibilityLabel="Data da compra" autoCapitalize="none" editable={!locked} onChangeText={(value) => { if (attempt.current) return; setPurchasedAt(value); renewAttempt(); }} placeholder="AAAA-MM-DD" style={styles.formInput} value={purchasedAt} />
       <Text style={styles.filterLabel}>UNIDADE DO GASTO</Text>
       <View style={styles.chips}>
         {(["IVATE", "DOURADINA"] as const).map((value) => (
-          <Pressable accessibilityLabel={`Unidade do gasto ${unitLabels[value]}`} accessibilityRole="button" key={value} onPress={() => { setExpenseUnit(value); renewAttempt(); }} style={[styles.chip, expenseUnit === value ? styles.chipSelected : null]}>
+          <Pressable accessibilityLabel={`Unidade do gasto ${unitLabels[value]}`} accessibilityRole="button" key={value} disabled={locked} onPress={() => { if (attempt.current) return; setExpenseUnit(value); renewAttempt(); }} style={[styles.chip, expenseUnit === value ? styles.chipSelected : null]}>
             <Text style={[styles.chipText, expenseUnit === value ? styles.chipTextSelected : null]}>{unitLabels[value]}</Text>
           </Pressable>
         ))}
       </View>
       <Text style={styles.formLabel}>OBSERVACAO</Text>
-      <TextInput accessibilityLabel="Observacao do gasto" maxLength={600} multiline onChangeText={(value) => { setNote(value); renewAttempt(); }} placeholder="Opcional" style={[styles.formInput, styles.formInputMultiline]} value={note} />
+      <TextInput accessibilityLabel="Observacao do gasto" maxLength={600} multiline editable={!locked} onChangeText={(value) => { if (attempt.current) return; setNote(value); renewAttempt(); }} placeholder="Opcional" style={[styles.formInput, styles.formInputMultiline]} value={note} />
       {validationError ? <Text style={styles.formError}>{validationError}</Text> : null}
       {mutation.isError ? <Text style={styles.formError}>{mutation.error instanceof Error ? mutation.error.message : "Nao foi possivel registrar."}</Text> : null}
+      {mutation.isError && locked ? <Text style={styles.warning}>O resultado pode estar pendente. Tente novamente para conferir o mesmo gasto, sem criar outra tentativa.</Text> : null}
       {success ? <Text style={styles.warning}>{success}</Text> : null}
       <Pressable accessibilityLabel="Registrar gasto" accessibilityRole="button" disabled={mutation.isPending} onPress={confirmCreate} style={[styles.submitButton, mutation.isPending ? styles.submitButtonDisabled : null]}>
         <Text style={styles.submitButtonText}>{mutation.isPending ? "Registrando..." : "Registrar gasto"}</Text>
@@ -209,7 +237,10 @@ export function AdminFinanceActivityScreen({ client, initialPeriod, onBack }: Pr
   const api = client ?? getMobileApi();
   const now = new Date();
   const [month, setMonth] = useState(initialPeriod?.month ?? now.getMonth() + 1);
-  const [year] = useState(initialPeriod?.year ?? now.getFullYear());
+  const [year, setYear] = useState(initialPeriod?.year ?? now.getFullYear());
+  const [expenseLocked, setExpenseLocked] = useState(false);
+  const expenseLockedRef = useRef(false);
+  function changeExpenseLock(value: boolean) { expenseLockedRef.current = value; setExpenseLocked(value); }
   const [unit, setUnit] = useState<NonNullable<AdminFinanceActivityInput["unit"]>>("ALL");
   const activity = useQuery({
     queryFn: () => api.getAdminFinanceActivity({ month, unit, year }),
@@ -220,15 +251,15 @@ export function AdminFinanceActivityScreen({ client, initialPeriod, onBack }: Pr
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.topBar}><Pressable accessibilityRole="button" onPress={onBack} style={styles.backButton}><Text style={styles.backText}>Voltar</Text></Pressable></View>
+        <View style={styles.topBar}><Pressable accessibilityRole="button" disabled={expenseLocked} onPress={() => { if (!expenseLockedRef.current) onBack(); }} style={styles.backButton}><Text style={styles.backText}>Voltar</Text></Pressable></View>
         <Text style={styles.eyebrow}>ADMIN · FINANCEIRO</Text>
         <Text accessibilityRole="header" style={styles.title}>Gastos e historico</Text>
         <Text style={styles.subtitle}>Registros internos sincronizados com o mesmo backend do site.</Text>
-        <Text style={styles.filterLabel}>MES · {year}</Text>
-        <View style={styles.chips}>{months.map((label, index) => { const value = index + 1; return <Pressable accessibilityLabel={`Filtrar mes ${label}`} accessibilityRole="button" key={label} onPress={() => setMonth(value)} style={[styles.chip, month === value ? styles.chipSelected : null]}><Text style={[styles.chipText, month === value ? styles.chipTextSelected : null]}>{label}</Text></Pressable>; })}</View>
+        <View style={styles.chips}><Pressable accessibilityLabel="Ano anterior" accessibilityRole="button" disabled={expenseLocked || year <= 2026} onPress={() => { if (!expenseLockedRef.current) setYear(year - 1); }} style={styles.chip}><Text>Ano anterior</Text></Pressable><Text>{year}</Text><Pressable accessibilityLabel="Proximo ano" accessibilityRole="button" disabled={expenseLocked || year >= 2100} onPress={() => { if (!expenseLockedRef.current) setYear(year + 1); }} style={styles.chip}><Text>Proximo ano</Text></Pressable></View><Text style={styles.filterLabel}>MES · {year}</Text>
+        <View style={styles.chips}>{months.map((label, index) => { const value = index + 1; return <Pressable accessibilityLabel={`Filtrar mes ${label}`} accessibilityRole="button" key={label} disabled={expenseLocked} onPress={() => { if (!expenseLockedRef.current) setMonth(value); }} style={[styles.chip, month === value ? styles.chipSelected : null]}><Text style={[styles.chipText, month === value ? styles.chipTextSelected : null]}>{label}</Text></Pressable>; })}</View>
         <Text style={styles.filterLabel}>UNIDADE DOS GASTOS</Text>
-        <View style={styles.chips}>{unitFilters.map((filter) => <Pressable accessibilityLabel={`Filtrar unidade ${filter.label}`} accessibilityRole="button" key={filter.value} onPress={() => setUnit(filter.value)} style={[styles.chip, unit === filter.value ? styles.chipSelected : null]}><Text style={[styles.chipText, unit === filter.value ? styles.chipTextSelected : null]}>{filter.label}</Text></Pressable>)}</View>
-        {activity.isPending ? <View style={styles.stateCard}><ActivityIndicator /><Text style={styles.stateText}>Carregando gastos...</Text></View> : activity.isError || !activity.data ? <Pressable onPress={() => void activity.refetch()} style={styles.stateCard}><Text style={styles.stateTitle}>Gastos indisponiveis</Text><Text style={styles.stateText}>Toque para tentar novamente.</Text></Pressable> : <ActivityContent activity={activity.data} api={api} key={`${year}-${month}-${unit}`} month={month} unit={unit} year={year} />}
+        <View style={styles.chips}>{unitFilters.map((filter) => <Pressable accessibilityLabel={`Filtrar unidade ${filter.label}`} accessibilityRole="button" key={filter.value} disabled={expenseLocked} onPress={() => { if (!expenseLockedRef.current) setUnit(filter.value); }} style={[styles.chip, unit === filter.value ? styles.chipSelected : null]}><Text style={[styles.chipText, unit === filter.value ? styles.chipTextSelected : null]}>{filter.label}</Text></Pressable>)}</View>
+        {activity.isPending ? <View style={styles.stateCard}><ActivityIndicator /><Text style={styles.stateText}>Carregando gastos...</Text></View> : !activity.data ? <Pressable onPress={() => void activity.refetch()} style={styles.stateCard}><Text style={styles.stateTitle}>Gastos indisponiveis</Text><Text style={styles.stateText}>Toque para tentar novamente.</Text></Pressable> : <ActivityContent onLockedChange={changeExpenseLock} activity={activity.data} api={api} key={`${year}-${month}-${unit}`} month={month} unit={unit} year={year} />}
       </ScrollView>
     </SafeAreaView>
   );

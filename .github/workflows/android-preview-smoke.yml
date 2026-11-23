@@ -1,10 +1,43 @@
-name: Android preview smoke
+name: Android commit QA smoke
 
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/android-preview-smoke.yml]
+    paths:
+      - .github/workflows/android-preview-smoke.yml
+      - src/**
+      - assets/**
+      - scripts/**
+      - plugins/**
+      - modules/**
+      - patches/**
+      - android/**
+      - app.json
+      - app.config.*
+      - package.json
+      - package-lock.json
+      - npm-shrinkwrap.json
+      - .npmrc
+      - babel.config.*
+      - metro.config.*
+      - react-native.config.*
+      - tsconfig*.json
+      - expo-env.d.ts
+      - eas.json
+      - index.*
+      - '*.gradle*'
+      - gradle.properties
+      - gradle/**
   workflow_dispatch:
+    inputs:
+      apk_source:
+        description: Build this commit or explicitly retest the approved historical APK
+        type: choice
+        required: true
+        default: current-commit
+        options:
+          - current-commit
+          - historical-approved
 
 permissions:
   contents: read
@@ -16,9 +49,97 @@ concurrency:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
+    env:
+      CI: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://candyenglish.com.br
+      APK_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.apk_source || 'current-commit' }}
     steps:
+      - name: Checkout the exact triggering commit without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Record source identity and check build capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/candy-evidence"
+          printf 'commit=%s\napk_source=%s\n' "$GITHUB_SHA" "$APK_SOURCE" \
+            > "$RUNNER_TEMP/candy-evidence/source.txt"
+          if [[ "$APK_SOURCE" == current-commit ]]; then
+            df -h "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/candy-evidence/disk-before-build.txt"
+            test -x "$JAVA_HOME_17_X64/bin/java"
+            echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+            echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Configure Node.js for the locked Expo SDK
+        if: env.APK_SOURCE == 'current-commit'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Install locked dependencies including repository postinstall patches
+        if: env.APK_SOURCE == 'current-commit'
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Android from this commit and build a disposable QA release
+        if: env.APK_SOURCE == 'current-commit'
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --licenses < <(printf 'y\n%.0s' {1..100}) > "$RUNNER_TEMP/android-licenses.log"
+          # The installed Expo template owns Gradle/SDK/NDK versions; Gradle installs missing SDK packages.
+          npx --no-install expo prebuild --platform android --no-install --clean
+          export QA_KEYSTORE="$RUNNER_TEMP/candy-qa.keystore"
+          keytool -genkeypair -noprompt -keystore "$QA_KEYSTORE" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 2 -dname 'CN=Candy Disposable QA'
+          cat > "$RUNNER_TEMP/candy-qa-signing.gradle" <<'GRADLE'
+          allprojects {
+              afterEvaluate { project ->
+                  if (project.plugins.hasPlugin('com.android.application')) {
+                      def qa = project.android.signingConfigs.create('ciQa')
+                      qa.storeFile = new File(System.getenv('QA_KEYSTORE'))
+                      qa.storePassword = 'android'
+                      qa.keyAlias = 'androiddebugkey'
+                      qa.keyPassword = 'android'
+                      project.android.buildTypes.release.signingConfig = qa
+                  }
+              }
+          }
+          GRADLE
+          (
+            cd android
+            chmod +x gradlew
+            ./gradlew :app:assembleRelease --no-daemon --max-workers=2 \
+              -PreactNativeArchitectures=x86_64 \
+              '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' \
+              --init-script "$RUNNER_TEMP/candy-qa-signing.gradle"
+          )
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/candy.apk"
+          python3 - "$RUNNER_TEMP/candy.apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              assert apk.getinfo('assets/index.android.bundle').file_size > 0, 'Release JS bundle is missing'
+          PY
+          node --version > "$RUNNER_TEMP/candy-evidence/build-toolchain.txt"
+          java -version 2>> "$RUNNER_TEMP/candy-evidence/build-toolchain.txt"
+          node -p 'JSON.stringify({expo:require("expo/package.json").version,reactNative:require("react-native/package.json").version})' \
+            >> "$RUNNER_TEMP/candy-evidence/build-toolchain.txt"
+          cp android/gradle/wrapper/gradle-wrapper.properties "$RUNNER_TEMP/candy-evidence/gradle-wrapper.properties"
+          printf '%s\n' 'QA release from checkout; bundled JS; x86_64; ephemeral test signature; no store upload.' \
+            > "$RUNNER_TEMP/candy-evidence/build.txt"
+
       - name: Download and verify the approved preview
+        if: github.event_name == 'workflow_dispatch' && inputs.apk_source == 'historical-approved'
         shell: bash
         run: |
           set -euo pipefail
@@ -27,11 +148,19 @@ jobs:
             'https://expo.dev/artifacts/eas/uV8ZkfbNLLUTl1BXTrt73gVpyXlnU3e96LJ1iIVFdB0.apk' \
             --output "$RUNNER_TEMP/candy.apk"
           echo "724a600c237c7eb337aaa4398554fb96d1ad31b72014dd1c27262d84e837ece4  $RUNNER_TEMP/candy.apk" | sha256sum --check
+          printf '%s\n' 'Historical APK only; does not validate the triggering commit.' \
+            > "$RUNNER_TEMP/candy-evidence/historical.txt"
+
+      - name: Verify APK identity and record its hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum "$RUNNER_TEMP/candy.apk" > "$RUNNER_TEMP/candy-evidence/apk-sha256.txt"
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/candy.apk" > "$RUNNER_TEMP/candy-evidence/signature.txt"
           "$tools/aapt" dump badging "$RUNNER_TEMP/candy.apk" > "$RUNNER_TEMP/candy-evidence/manifest.txt"
           grep -q "package: name='br.com.candyenglish.app'" "$RUNNER_TEMP/candy-evidence/manifest.txt"
-          echo 'Verified the fixed preview hash, signature and package.'
+          echo 'Verified APK hash, signature and package.'
 
       - name: Prepare an isolated Android emulator
         shell: bash
@@ -132,7 +261,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: candy-android-preview-smoke
+          name: candy-android-smoke-${{ github.sha }}-${{ env.APK_SOURCE }}
           path: ${{ runner.temp }}/candy-evidence/
           retention-days: 3
           if-no-files-found: warn
@@ -144,3 +273,4 @@ jobs:
           if [[ -n "${emulator_pid:-}" ]]; then
             kill "$emulator_pid" || true
           fi
+          rm -f "$RUNNER_TEMP/candy-qa.keystore" "$RUNNER_TEMP/candy-qa-signing.gradle"

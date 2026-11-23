@@ -1,3 +1,4 @@
+import { adminFinancePeriodCandidatesSchema, adminFinancePeriodCreateSchema, type AdminFinancePeriodInput, type AdminFinancePeriodCreateInput } from "@/lib/api/admin-finance-period-contracts";
 import { z } from "zod";
 
 import {
@@ -954,6 +955,7 @@ const chatThreadsResponseSchema = z
 const chatMessagesResponseSchema = z
   .object({
     messages: z.array(chatMessageSchema),
+    nextBefore: z.string().min(1).nullable().optional(),
     ok: z.literal(true),
   })
   .strict();
@@ -1256,7 +1258,7 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
         await sessionWritePromise.catch(() => undefined);
         await options.sessionStore.clear();
       } finally {
-        await options.onSessionCleared?.().catch(() => undefined);
+        await options.onSessionCleared?.();
       }
     })();
     await cleanupPromise;
@@ -3143,6 +3145,20 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
       return parsed.data.notifications;
     },
 
+    async getAdminFinancePeriodCandidates(input: AdminFinancePeriodInput) {
+      const search = new URLSearchParams({ year: String(input.year), month: String(input.month), unit: input.unit, limit: String(input.limit ?? 100) });
+      if (input.cursor) search.set("cursor", input.cursor);
+      const response = await authenticatedRequest(`/admin/finance/periods?${search}`, { method: "GET" });
+      const parsed = adminFinancePeriodCandidatesSchema.safeParse(await response.json());
+      if (!parsed.success) throw new ApiError("INVALID_RESPONSE", "O servidor retornou uma resposta inválida.", 502);
+      return parsed.data;
+    },
+    async openAdminFinancePeriod(input: AdminFinancePeriodCreateInput) {
+      const response = await authenticatedRequest("/admin/finance/periods", { method: "POST", body: JSON.stringify(input) });
+      const parsed = adminFinancePeriodCreateSchema.safeParse(await response.json());
+      if (!parsed.success) throw new ApiError("INVALID_RESPONSE", "O servidor retornou uma resposta inválida.", 502);
+      return parsed.data;
+    },
     async getChatMessages(pair: {
       studentProfileId: string;
       teacherProfileId: string;
@@ -3164,6 +3180,30 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
       }
 
       return parsed.data.messages;
+    },
+
+    async getChatMessagesPage(pair: {
+      before?: string;
+      studentProfileId: string;
+      teacherProfileId: string;
+    }) {
+      const query = new URLSearchParams({ ...pair, pagination: "1" }).toString();
+      const response = await authenticatedRequest(`/chat/messages?${query}`, {
+        method: "GET",
+      });
+      const parsed = chatMessagesResponseSchema.safeParse(
+        await response.json(),
+      );
+
+      if (!parsed.success) {
+        throw new ApiError(
+          "INVALID_RESPONSE",
+          "O servidor retornou uma resposta inválida.",
+          502,
+        );
+      }
+
+      return { messages: parsed.data.messages, nextBefore: parsed.data.nextBefore ?? null };
     },
 
     async sendChatMessage(input: {
@@ -3191,7 +3231,12 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
     async signIn(email: string, password: string) {
       const generation = ++sessionGeneration;
       refreshPromise = null;
+      cleanupPromise = cleanupPromise.catch(async () => {
+        await options.sessionStore.clear();
+        await options.onSessionCleared?.();
+      });
       await cleanupPromise;
+      await options.onSessionCleared?.();
       const device = await options.getDeviceIdentity();
       const response = await request("/auth/login", {
         body: JSON.stringify({
@@ -3226,6 +3271,10 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
     async signOut() {
       const generation = sessionGeneration;
       const session = await options.sessionStore.get();
+      const cleanup = clearLocalSession(generation).then(
+        () => null,
+        (error: unknown) => ({ error }),
+      );
 
       try {
         if (session) {
@@ -3236,7 +3285,8 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
           );
         }
       } finally {
-        await clearLocalSession(generation);
+        const failure = await cleanup;
+        if (failure) throw failure.error;
       }
     },
   };

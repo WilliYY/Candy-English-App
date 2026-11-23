@@ -1,3 +1,4 @@
+import { AdminFinancePeriodPanel, type FinancePeriodClient } from "@/features/admin-finance/admin-finance-period-panel";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
@@ -19,7 +20,7 @@ import type {
 } from "@/lib/api/admin-finance-contracts";
 import { getMobileApi } from "@/lib/api/mobile-api";
 
-type Client = Pick<ReturnType<typeof getMobileApi>, "getAdminFinance">;
+type Client = Pick<ReturnType<typeof getMobileApi>, "getAdminFinance"> & Partial<FinancePeriodClient>;
 type Props = {
   client?: Client;
   initialPeriod?: { month: number; year: number };
@@ -142,7 +143,7 @@ export function AdminFinanceScreen({
   const api = client ?? getMobileApi();
   const now = new Date();
   const [month, setMonth] = useState(initialPeriod?.month ?? now.getMonth() + 1);
-  const [year] = useState(initialPeriod?.year ?? now.getFullYear());
+  const [year, setYear] = useState(initialPeriod?.year ?? now.getFullYear());
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [status, setStatus] =
@@ -207,7 +208,8 @@ export function AdminFinanceScreen({
           aplicativo.
         </Text>
 
-        <Text style={styles.filterLabel}>MÊS · {year}</Text>
+        <View style={styles.chips}><Pressable accessibilityRole="button" accessibilityLabel="Ano anterior" disabled={year <= 2026} onPress={() => { setYear(year - 1); }} style={styles.chip}><Text>Ano anterior</Text></Pressable><Text>{year}</Text><Pressable accessibilityRole="button" accessibilityLabel="Proximo ano" disabled={year >= 2100} onPress={() => { setYear(year + 1); }} style={styles.chip}><Text>Proximo ano</Text></Pressable></View><Text style={styles.filterLabel}>MÊS · {year}</Text>
+        {api.getAdminFinancePeriodCandidates && api.openAdminFinancePeriod ? <AdminFinancePeriodPanel api={api as FinancePeriodClient} key={`${year}-${month}-${unit}`} year={year} month={month} unit={unit} /> : null}
         <View style={styles.chips}>
           {months.map((label, index) => {
             const value = index + 1;

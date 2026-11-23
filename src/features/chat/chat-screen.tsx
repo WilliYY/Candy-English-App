@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -29,10 +29,13 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
     queryFn: () => getMobileApi().getChatThreads(),
     queryKey: ["chat-threads"],
   });
-  const messages = useQuery({
+  const messages = useInfiniteQuery({
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page: Awaited<ReturnType<ReturnType<typeof getMobileApi>["getChatMessagesPage"]>>) => page.nextBefore ?? undefined,
     enabled: Boolean(selected),
-    queryFn: () =>
-      getMobileApi().getChatMessages({
+    queryFn: ({ pageParam }) =>
+      getMobileApi().getChatMessagesPage({
+        ...(pageParam ? { before: pageParam } : {}),
         studentProfileId: selected!.studentProfileId,
         teacherProfileId: selected!.teacherProfileId,
       }),
@@ -130,7 +133,7 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
               <Pressable
                 accessibilityRole="button"
                 key={thread.id}
-                onPress={() => setSelected(thread)}
+                onPress={() => { setBody(""); sendMessage.reset(); setSelected(thread); }}
                 style={({ pressed }) => [
                   styles.thread,
                   pressed ? styles.pressed : null,
@@ -167,7 +170,7 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
             accessibilityLabel="Voltar às conversas"
             accessibilityRole="button"
             hitSlop={12}
-            onPress={() => setSelected(null)}
+            disabled={sendMessage.isPending} onPress={() => { setBody(""); sendMessage.reset(); setSelected(null); }}
           >
             <Text style={styles.backText}>← Conversas</Text>
           </Pressable>
@@ -178,15 +181,18 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
           contentContainerStyle={styles.messages}
           keyboardShouldPersistTaps="handled"
         >
+          {messages.isError ? <Pressable accessibilityRole="button" accessibilityLabel="Tentar carregar mensagens novamente" onPress={() => void messages.refetch()} style={styles.error}><Text style={styles.errorText}>Mensagens indisponíveis. Toque para tentar novamente.</Text></Pressable> : null}
+          {messages.hasNextPage ? <Pressable accessibilityRole="button" disabled={messages.isFetchingNextPage} onPress={() => void messages.fetchNextPage()} style={styles.back}><Text style={styles.backText}>{messages.isFetchingNextPage ? "Carregando..." : "Carregar anteriores"}</Text></Pressable> : null}
+          {messages.isFetchNextPageError ? <Text accessibilityRole="alert" style={styles.sendError}>Não foi possível carregar mensagens anteriores. Tente novamente.</Text> : null}
           {messages.isLoading ? (
             <ActivityIndicator color={colors.brand} size="large" />
           ) : null}
-          {messages.data?.length === 0 ? (
+          {messages.data?.pages.every((page) => page.messages.length === 0) ? (
             <Text style={styles.noMessages}>
               Comece a conversa com uma mensagem.
             </Text>
           ) : null}
-          {messages.data?.map((message) => (
+          {[...new Map(messages.data?.pages.slice().reverse().flatMap((page) => page.messages).map((message) => [message.id, message])).values()].map((message) => (
             <View
               key={message.id}
               style={[
@@ -218,7 +224,7 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
         <View style={styles.composer}>
           <TextInput
             accessibilityLabel="Mensagem"
-            editable={!sendMessage.isPending}
+            editable={!sendMessage.isPending && messages.isSuccess}
             maxLength={1000}
             multiline
             onChangeText={setBody}
@@ -229,12 +235,12 @@ export function ChatScreen({ onBack }: ChatScreenProps) {
           <Pressable
             accessibilityLabel="Enviar mensagem"
             accessibilityRole="button"
-            disabled={sendMessage.isPending || !body.trim()}
+            disabled={sendMessage.isPending || !body.trim() || !messages.isSuccess}
             onPress={() => sendMessage.mutate()}
             style={({ pressed }) => [
               styles.send,
               pressed ? styles.pressed : null,
-              sendMessage.isPending || !body.trim()
+              sendMessage.isPending || !body.trim() || !messages.isSuccess
                 ? styles.sendDisabled
                 : null,
             ]}

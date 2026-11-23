@@ -98,7 +98,7 @@ export function AdminAgendaScreen({
   const api = client ?? getMobileApi();
   const now = new Date();
   const [month, setMonth] = useState(initialPeriod?.month ?? now.getMonth() + 1);
-  const [year] = useState(initialPeriod?.year ?? now.getFullYear());
+  const [year, setYear] = useState(initialPeriod?.year ?? now.getFullYear());
   const [selectedDate, setSelectedDate] = useState(
     initialDate ?? (initialPeriod ? firstDate(initialPeriod.year, initialPeriod.month) : localDate()),
   );
@@ -142,7 +142,7 @@ export function AdminAgendaScreen({
         <Text accessibilityRole="header" style={styles.title}>Agenda</Text>
         <Text style={styles.subtitle}>Calendario interno por unidade e fila organizada do dia.</Text>
 
-        <Text style={styles.filterLabel}>MES · {year}</Text>
+        <View style={styles.chips}><Pressable accessibilityRole="button" accessibilityLabel="Ano anterior" disabled={year <= 2026} onPress={() => { setYear(year - 1); setSelectedDate(firstDate(year - 1, month)); }} style={styles.chip}><Text>Ano anterior</Text></Pressable><Text>{year}</Text><Pressable accessibilityRole="button" accessibilityLabel="Proximo ano" disabled={year >= 2100} onPress={() => { setYear(year + 1); setSelectedDate(firstDate(year + 1, month)); }} style={styles.chip}><Text>Proximo ano</Text></Pressable></View><Text style={styles.filterLabel}>MES · {year}</Text>
         <View style={styles.chips}>
           {months.map((label, index) => {
             const value = index + 1;

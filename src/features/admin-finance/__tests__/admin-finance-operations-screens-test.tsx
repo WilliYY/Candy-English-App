@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { PropsWithChildren } from "react";
 import { Alert } from "react-native";
 
@@ -81,6 +81,47 @@ const activity: MobileAdminFinanceActivity = {
 
 describe("Admin finance operation screens", () => {
   afterEach(() => jest.restoreAllMocks());
+
+  it("freezes an expense through delayed response and uncertain retry without another record", async () => {
+    const records = new Set<string>();
+    let callCount = 0;
+    let failFirst!: (error: Error) => void;
+    const createAdminFinanceExpense = jest.fn(async (input) => {
+      records.add(input.operationId);
+      if (++callCount === 1) {
+        await new Promise<void>((_resolve, reject) => { failFirst = reject; });
+      }
+      return { expense: activity.expenses[0]!, message: "Gasto conferido.", ok: true as const, replayed: true };
+    });
+    const onBack = jest.fn();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const view = await render(<AdminFinanceActivityScreen
+      client={{ createAdminFinanceExpense, getAdminFinanceActivity: async () => activity }}
+      initialPeriod={{ month: 8, year: 2026 }} onBack={onBack}
+    />, { wrapper: createWrapper() });
+    await view.findByText("Material didatico");
+    await fireEvent.changeText(view.getByLabelText("Nome do gasto"), "Internet");
+    await fireEvent.changeText(view.getByLabelText("Quem pagou"), "Responsavel");
+    await fireEvent.changeText(view.getByLabelText("Valor do gasto"), "100,00");
+    await fireEvent.press(view.getByLabelText("Registrar gasto"));
+    expect(createAdminFinanceExpense).not.toHaveBeenCalled();
+    const confirm = alert.mock.calls.at(-1)?.[2]?.find((button) => button.text === "Confirmar")?.onPress;
+    await act(async () => { confirm?.(); confirm?.(); });
+    await waitFor(() => expect(createAdminFinanceExpense).toHaveBeenCalledTimes(1));
+    expect(view.getByLabelText("Nome do gasto")).toHaveProp("editable", false);
+    await fireEvent.changeText(view.getByLabelText("Nome do gasto"), "Outro gasto");
+    await fireEvent.press(view.getByLabelText("Unidade do gasto Douradina"));
+    await fireEvent.press(view.getByLabelText("Filtrar mes Set"));
+    await fireEvent.press(view.getByText("Voltar"));
+    expect(onBack).not.toHaveBeenCalled();
+    await act(async () => { failFirst(new Error("Conexao interrompida")); });
+    await view.findByText("Conexao interrompida");
+    await fireEvent.press(view.getByLabelText("Registrar gasto"));
+    await view.findByText("Gasto conferido.");
+    expect(createAdminFinanceExpense.mock.calls[0]).toEqual(createAdminFinanceExpense.mock.calls[1]);
+    expect(records.size).toBe(1);
+    expect(view.getByLabelText("Nome do gasto")).toHaveProp("editable", true);
+  });
 
   it.each([false, true])("saves amount and note without changing paid=%s", async (isPaid) => {
     const current = { ...payment, isPaid, status: isPaid ? "PAID" as const : "PENDING" as const };

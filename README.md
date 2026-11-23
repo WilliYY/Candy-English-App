@@ -83,6 +83,8 @@ demais operações de escrita segue conforme
 
 ## Documentação
 
+- [`docs/auditoria-2026-11-22.md`](docs/auditoria-2026-11-22.md): correções de concorrência, mensagens, arquivos privados e competências.
+
 - [`docs/spec.md`](docs/spec.md): escopo, arquitetura, segurança e critérios de
   sucesso.
 - [`docs/adr/0001-mobile-auth.md`](docs/adr/0001-mobile-auth.md): decisão de
@@ -133,6 +135,7 @@ npm.cmd run web
 
 ```powershell
 npm.cmd test
+npm.cmd run test:dependency-compat
 npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd run doctor
@@ -142,6 +145,13 @@ npm.cmd run verify:teacher
 
 O projeto usa Expo Router em `src/app`, TypeScript estrito, Jest Expo e os
 assets reais da marca Candy English.
+
+`npm ci` aplica automaticamente a adaptação revisada de compatibilidade do
+decoder usado pelo Expo Router. CI e EAS precisam incluir a pasta `scripts/`
+antes da instalação. Se instalar com `--ignore-scripts`, execute
+`npm run patch:dependency-compat` antes de validar ou exportar. A origem, as
+versões e os hashes esperados são conferidos; um desvio interrompe a instalação.
+Consulte [`docs/auditoria-2026-11-22.md`](docs/auditoria-2026-11-22.md).
 
 O backend precisa receber primeiro a migration
 `20260730121000_mobile_sessions`. Sem ela, o login do aplicativo não funciona.
