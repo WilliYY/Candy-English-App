@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { PropsWithChildren } from "react";
 
 import { AdminAgendaScreen } from "@/features/admin-agenda/admin-agenda-screen";
+import { adminAgendaResponseSchema } from "@/lib/api/admin-agenda-contracts";
 import type { MobileAdminAgenda } from "@/lib/api/admin-agenda-contracts";
 
 function createWrapper() {
@@ -51,6 +52,31 @@ const agenda: MobileAdminAgenda = {
 };
 
 describe("AdminAgendaScreen", () => {
+  it("accepts optional reference data and rejects operational fields in reference rows", () => {
+    const response = { ok: true, agenda };
+    expect(adminAgendaResponseSchema.safeParse(response).success).toBe(true);
+    const previousYearStudents = [{ id: "reference-1", name: "Bruna Referência", unit: "DOURADINA" }];
+    expect(adminAgendaResponseSchema.safeParse({ ...response, agenda: { ...agenda, previousYearStudents } }).success).toBe(true);
+    expect(adminAgendaResponseSchema.safeParse({ ...response, agenda: { ...agenda, previousYearStudents: [{ ...previousYearStudents[0], isPaid: true }] } }).success).toBe(false);
+  });
+
+  it("shows previous-year students separately from lessons without attendance actions", async () => {
+    const getAdminAgenda = jest.fn(async () => ({
+      ...agenda,
+      period: { month: 1, year: 2027 },
+      previousYearStudents: [{ id: "previous-1", name: "Bruna Referência", unit: "DOURADINA" as const }],
+    }));
+    const view = await render(
+      <AdminAgendaScreen client={{ getAdminAgenda }} initialDate="2027-01-01" initialPeriod={{ month: 1, year: 2027 }} onBack={jest.fn()} onOpenLesson={jest.fn()} />,
+      { wrapper: createWrapper() },
+    );
+    expect(await view.findByText("Alunos de 2026 · referência")).toBeTruthy();
+    expect(view.getByText("Bruna Referência · Douradina")).toBeTruthy();
+    expect(view.getByText("Sem aula lançada neste mês. Lista de referência, fora dos totais.")).toBeTruthy();
+    expect(view.queryByLabelText(/Abrir aula de Bruna Referência/)).toBeNull();
+    view.unmount();
+  });
+
   it("shows the monthly calendar, daily queue and applies safe filters", async () => {
     const getAdminAgenda = jest.fn(async () => agenda);
     const onOpenLesson = jest.fn();

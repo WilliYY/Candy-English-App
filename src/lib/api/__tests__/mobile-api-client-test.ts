@@ -2408,7 +2408,7 @@ describe("MobileApiClient", () => {
       total: 1,
     });
     expect(urls).toEqual([
-      "https://candy.example/api/mobile/v1/admin/finance?limit=25&month=8&query=Ana&status=OVERDUE&unit=IVATE&year=2026",
+      "https://candy.example/api/mobile/v1/admin/finance?includePreviousYearStudents=1&limit=25&month=8&query=Ana&status=OVERDUE&unit=IVATE&year=2026",
     ]);
   });
 
@@ -2636,7 +2636,7 @@ describe("MobileApiClient", () => {
       summary: { count: 1 },
     });
     expect(urls).toEqual([
-      "https://candy.example/api/mobile/v1/admin/agenda?date=2026-08-10&month=8&query=Ana&unit=IVATE&year=2026",
+      "https://candy.example/api/mobile/v1/admin/agenda?includePreviousYearStudents=1&date=2026-08-10&month=8&query=Ana&unit=IVATE&year=2026",
     ]);
   });
 

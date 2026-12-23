@@ -1760,6 +1760,7 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
       input: AdminFinanceInput = {},
     ): Promise<MobileAdminFinance> {
       const search = new URLSearchParams();
+      search.set("includePreviousYearStudents", "1");
       if (input.limit !== undefined) search.set("limit", String(input.limit));
       if (input.month !== undefined) search.set("month", String(input.month));
       if (input.query) search.set("query", input.query);
@@ -1788,6 +1789,7 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
       input: AdminAgendaInput = {},
     ): Promise<MobileAdminAgenda> {
       const search = new URLSearchParams();
+      search.set("includePreviousYearStudents", "1");
       if (input.date) search.set("date", input.date);
       if (input.month !== undefined) search.set("month", String(input.month));
       if (input.query) search.set("query", input.query);

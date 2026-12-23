@@ -337,6 +337,22 @@ export function AdminFinanceScreen({
               </>
             ) : null}
 
+            {status === "ALL" && firstPage?.previousYearStudents?.length ? (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Alunos de {firstPage.period.year - 1} · referência
+                </Text>
+                <Text style={styles.stateText}>
+                  Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.
+                </Text>
+                {firstPage.previousYearStudents.map((student) => (
+                  <Text key={student.id} style={styles.cardMeta}>
+                    {student.name} · {unitLabels[student.unit]}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+
             <Text style={styles.resultSummary}>
               {firstPage?.total ?? 0} resultado(s)
             </Text>

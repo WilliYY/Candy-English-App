@@ -365,3 +365,27 @@ npm.cmd run audit:auth-smoke
 - Contas Google Play e Apple Developer.
 - Texto da política de privacidade e classificação etária.
 - Primeiro grupo de testers.
+
+
+## Referência de alunos do ano anterior
+
+Financeiro e Agenda do ADMIN mostram uma lista compacta com nome e polo dos
+alunos do ano anterior que ainda não possuem lançamentos no mês consultado.
+O título identifica o ano de origem; a lista fica separada dos totais, sem
+ações de pagamento ou presença e sem criar mensalidades, aulas ou outros dados.
+No Financeiro, a lista usa apenas a primeira página do filtro Todos. A Agenda
+exibe a referência mensal e a oculta durante a troca de filtros enquanto a
+resposta anterior permanece como placeholder.
+
+Os GET `/api/mobile/v1/admin/finance` e `/api/mobile/v1/admin/agenda` enviam
+`includePreviousYearStudents=1`. O backend responde com o campo opcional
+`finance.previousYearStudents` ou `agenda.previousYearStudents`, array de
+`{ id, name, unit }`, com `unit` igual a `IVATE` ou `DOURADINA`. A busca e o
+filtro por polo são aplicados no backend. Financeiro referencia os alunos de
+dezembro do ano anterior sem mensalidade no mês; Agenda referencia alunos com
+rotina no ano anterior e sem aula no mês.
+
+O opt-in preserva aplicativos antigos, cujos contratos estritos rejeitam campos
+desconhecidos. O aplicativo atualizado aceita respostas sem o campo, permitindo
+a implantação do app e do backend em momentos diferentes. Os contratos continuam
+rejeitando propriedades extras nas linhas de referência.

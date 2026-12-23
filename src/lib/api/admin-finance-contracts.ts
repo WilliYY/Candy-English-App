@@ -41,6 +41,13 @@ const financeSchema = z
     generatedAt: z.string().datetime(),
     items: z.array(itemSchema).max(50),
     nextCursor: z.string().min(1).max(200).nullable(),
+    previousYearStudents: z
+      .array(z.object({
+        id: z.string().min(1).max(200),
+        name: z.string().min(1).max(120),
+        unit: unitSchema,
+      }).strict())
+      .optional(),
     period: z
       .object({
         month: z.number().int().min(1).max(12),

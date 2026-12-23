@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { PropsWithChildren } from "react";
 
 import { AdminFinanceScreen } from "@/features/admin-finance/admin-finance-screen";
+import { adminFinanceResponseSchema } from "@/lib/api/admin-finance-contracts";
 import type { MobileAdminFinance } from "@/lib/api/admin-finance-contracts";
 
 function createWrapper() {
@@ -74,6 +75,33 @@ const finance: MobileAdminFinance = {
 };
 
 describe("AdminFinanceScreen", () => {
+  it("accepts optional reference data and rejects operational fields in reference rows", () => {
+    const response = { ok: true, finance };
+    expect(adminFinanceResponseSchema.safeParse(response).success).toBe(true);
+    const previousYearStudents = [{ id: "reference-1", name: "Bruna Referência", unit: "DOURADINA" }];
+    expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents } }).success).toBe(true);
+    expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents: [{ ...previousYearStudents[0], isPaid: true }] } }).success).toBe(false);
+  });
+
+  it("shows previous-year students as reference without payment actions or changing totals", async () => {
+    const reference = { id: "previous-1", name: "Bruna Referência", unit: "DOURADINA" as const };
+    const getAdminFinance = jest.fn(async () => ({
+      ...finance,
+      period: { month: 1, year: 2027 },
+      previousYearStudents: [reference],
+    }));
+    const view = await render(
+      <AdminFinanceScreen client={{ getAdminFinance }} initialPeriod={{ month: 1, year: 2027 }} onBack={jest.fn()} onOpenActivity={jest.fn()} onOpenPayment={jest.fn()} />,
+      { wrapper: createWrapper() },
+    );
+    expect(await view.findByText("Alunos de 2026 · referência")).toBeTruthy();
+    expect(view.getByText("Bruna Referência · Douradina")).toBeTruthy();
+    expect(view.getByText("Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.")).toBeTruthy();
+    expect(view.getByText("1 resultado(s)")).toBeTruthy();
+    expect(view.queryByLabelText("Abrir pagamento de Bruna Referência")).toBeNull();
+    view.unmount();
+  });
+
   it("shows safe unit totals and applies period, unit, status and search filters", async () => {
     const getAdminFinance = jest.fn(async () => finance);
     const onOpenActivity = jest.fn();

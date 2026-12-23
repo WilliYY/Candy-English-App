@@ -162,6 +162,21 @@ export function AdminAgendaScreen({
               <View style={styles.metric}><Text style={styles.metricValue}>{agenda.data.summary.missedCount}</Text><Text style={styles.metricLabel}>falta(s)</Text></View>
               <View style={styles.metric}><Text style={styles.metricValue}>{agenda.data.summary.makeupCount}</Text><Text style={styles.metricLabel}>reposicao(oes)</Text></View>
             </View>
+            {!agenda.isPlaceholderData && agenda.data.previousYearStudents?.length ? (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Alunos de {agenda.data.period.year - 1} · referência
+                </Text>
+                <Text style={styles.stateText}>
+                  Sem aula lançada neste mês. Lista de referência, fora dos totais.
+                </Text>
+                {agenda.data.previousYearStudents.map((student) => (
+                  <Text key={student.id} style={styles.cardMeta}>
+                    {student.name} · {unitLabels[student.unit]}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
             <Text style={styles.sectionTitle}>Calendario do mes</Text>
             <View style={styles.chips}>
               {agenda.data.days.map((day) => {

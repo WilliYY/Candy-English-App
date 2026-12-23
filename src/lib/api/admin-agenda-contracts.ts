@@ -36,6 +36,13 @@ const lessonSchema = z
 const agendaSchema = z
   .object({
     dailyLessons: z.array(lessonSchema).max(2_000),
+    previousYearStudents: z
+      .array(z.object({
+        id: z.string().min(1).max(200),
+        name: z.string().min(1).max(120),
+        unit: unitSchema,
+      }).strict())
+      .optional(),
     days: z
       .array(countsSchema.extend({ date: z.string().date() }).strict())
       .min(1)
