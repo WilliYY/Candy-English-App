@@ -1761,6 +1761,7 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
     ): Promise<MobileAdminFinance> {
       const search = new URLSearchParams();
       search.set("includePreviousYearStudents", "1");
+      search.set("includePreviousYearDetails", "1");
       if (input.limit !== undefined) search.set("limit", String(input.limit));
       if (input.month !== undefined) search.set("month", String(input.month));
       if (input.query) search.set("query", input.query);

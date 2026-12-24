@@ -369,7 +369,7 @@ npm.cmd run audit:auth-smoke
 
 ## Referência de alunos do ano anterior
 
-Financeiro e Agenda do ADMIN mostram uma lista compacta com nome e polo dos
+Financeiro e Agenda do ADMIN mostram referências com nome e polo dos
 alunos do ano anterior que ainda não possuem lançamentos no mês consultado.
 O título identifica o ano de origem; a lista fica separada dos totais, sem
 ações de pagamento ou presença e sem criar mensalidades, aulas ou outros dados.
@@ -389,3 +389,14 @@ O opt-in preserva aplicativos antigos, cujos contratos estritos rejeitam campos
 desconhecidos. O aplicativo atualizado aceita respostas sem o campo, permitindo
 a implantação do app e do backend em momentos diferentes. Os contratos continuam
 rejeitando propriedades extras nas linhas de referência.
+
+
+No Financeiro, as referências usam o mesmo padrão visual das fichas mensais,
+com nome, polo, mês/ano consultado e status neutro `Sem lançamento`. O app
+envia também `includePreviousYearDetails=1` somente no GET financeiro. Esse
+opt-in permite `reference` opcional e anulável em cada aluno, contendo apenas
+`amountCents`, `paymentDay` e `paymentMethod` de dezembro do ano anterior.
+Valor, vencimento e forma de pagamento são identificados como referência;
+sem detalhes, a ficha informa que estão indisponíveis. As fichas não possuem
+ações, não alteram totais e não indicam pagamento ou dívida. A Agenda mantém
+a lista compacta anterior.

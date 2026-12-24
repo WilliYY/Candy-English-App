@@ -346,9 +346,25 @@ export function AdminFinanceScreen({
                   Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.
                 </Text>
                 {firstPage.previousYearStudents.map((student) => (
-                  <Text key={student.id} style={styles.cardMeta}>
-                    {student.name} · {unitLabels[student.unit]}
-                  </Text>
+                  <View key={student.id} style={styles.card}>
+                    <View style={styles.cardTop}>
+                      <View style={styles.cardCopy}>
+                        <Text style={styles.cardName}>{student.name}</Text>
+                        <Text style={styles.cardEmail}>{unitLabels[student.unit]} · {months[firstPage.period.month - 1]}/{firstPage.period.year}</Text>
+                      </View>
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>Sem lançamento</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.warning}>Referência de dezembro/{firstPage.period.year - 1}</Text>
+                    {student.reference ? (
+                      <>
+                        <Text style={styles.cardMeta}>Valor de referência: {money(student.reference.amountCents)}</Text>
+                        <Text style={styles.warning}>Vencimento de referência: dia {student.reference.paymentDay}</Text>
+                        <Text style={styles.warning}>Forma de pagamento de referência: {student.reference.paymentMethod}</Text>
+                      </>
+                    ) : <Text style={styles.warning}>Detalhes de referência indisponíveis.</Text>}
+                  </View>
                 ))}
               </View>
             ) : null}

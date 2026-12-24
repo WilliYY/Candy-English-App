@@ -80,11 +80,15 @@ describe("AdminFinanceScreen", () => {
     expect(adminFinanceResponseSchema.safeParse(response).success).toBe(true);
     const previousYearStudents = [{ id: "reference-1", name: "Bruna Referência", unit: "DOURADINA" }];
     expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents } }).success).toBe(true);
+    for (const reference of [null, { amountCents: 27000, paymentDay: 12, paymentMethod: "PIX" }]) {
+      expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents: [{ ...previousYearStudents[0], reference }] } }).success).toBe(true);
+    }
+    expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents: [{ ...previousYearStudents[0], reference: { amountCents: -1, paymentDay: 32, paymentMethod: "PIX" } }] } }).success).toBe(false);
     expect(adminFinanceResponseSchema.safeParse({ ...response, finance: { ...finance, previousYearStudents: [{ ...previousYearStudents[0], isPaid: true }] } }).success).toBe(false);
   });
 
   it("shows previous-year students as reference without payment actions or changing totals", async () => {
-    const reference = { id: "previous-1", name: "Bruna Referência", unit: "DOURADINA" as const };
+    const reference = { id: "previous-1", name: "Bruna Referência", unit: "DOURADINA" as const, reference: { amountCents: 27000, paymentDay: 12, paymentMethod: "PIX" } };
     const getAdminFinance = jest.fn(async () => ({
       ...finance,
       period: { month: 1, year: 2027 },
@@ -95,11 +99,17 @@ describe("AdminFinanceScreen", () => {
       { wrapper: createWrapper() },
     );
     expect(await view.findByText("Alunos de 2026 · referência")).toBeTruthy();
-    expect(view.getByText("Bruna Referência · Douradina")).toBeTruthy();
+    expect(view.getByText("Bruna Referência")).toBeTruthy();
+    expect(view.getByText("Douradina · Jan/2027")).toBeTruthy();
+    expect(view.getByText("Sem lançamento")).toBeTruthy();
+    expect(view.getByText("Referência de dezembro/2026")).toBeTruthy();
+    expect(view.getByText(/Valor de referência:.*270,00/)).toBeTruthy();
+    expect(view.getByText("Vencimento de referência: dia 12")).toBeTruthy();
+    expect(view.getByText("Forma de pagamento de referência: PIX")).toBeTruthy();
     expect(view.getByText("Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.")).toBeTruthy();
     expect(view.getByText("1 resultado(s)")).toBeTruthy();
     expect(view.queryByLabelText("Abrir pagamento de Bruna Referência")).toBeNull();
-    view.unmount();
+    await view.unmount();
   });
 
   it("shows safe unit totals and applies period, unit, status and search filters", async () => {
@@ -154,6 +164,6 @@ describe("AdminFinanceScreen", () => {
         }),
       );
     });
-    view.unmount();
+    await view.unmount();
   });
 });

@@ -46,6 +46,11 @@ const financeSchema = z
         id: z.string().min(1).max(200),
         name: z.string().min(1).max(120),
         unit: unitSchema,
+        reference: z.object({
+          amountCents: z.number().int().nonnegative(),
+          paymentDay: z.number().int().min(1).max(31),
+          paymentMethod: z.string().min(1).max(80),
+        }).strict().nullable().optional(),
       }).strict())
       .optional(),
     period: z

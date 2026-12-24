@@ -2408,7 +2408,7 @@ describe("MobileApiClient", () => {
       total: 1,
     });
     expect(urls).toEqual([
-      "https://candy.example/api/mobile/v1/admin/finance?includePreviousYearStudents=1&limit=25&month=8&query=Ana&status=OVERDUE&unit=IVATE&year=2026",
+      "https://candy.example/api/mobile/v1/admin/finance?includePreviousYearStudents=1&includePreviousYearDetails=1&limit=25&month=8&query=Ana&status=OVERDUE&unit=IVATE&year=2026",
     ]);
   });
 
