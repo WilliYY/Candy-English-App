@@ -174,6 +174,24 @@ export function AdminFinanceScreen({
     [pages],
   );
   const summary = firstPage?.scopeSummary;
+  // Both fields cover the whole period/unit, independently of payment pagination.
+  // Search narrows only the references, so it cannot produce a combined forecast.
+  const forecast = useMemo(() => {
+    if (status !== "ALL" || appliedQuery || !firstPage?.previousYearStudents?.length) {
+      return null;
+    }
+    const references = firstPage.previousYearStudents;
+    const estimatedCents = references.reduce(
+      (total, student) => total + (student.reference?.amountCents ?? 0),
+      0,
+    );
+    return {
+      estimatedCents,
+      estimatedCount: references.filter((student) => student.reference != null).length,
+      missingCount: references.filter((student) => student.reference == null).length,
+      totalCents: firstPage.scopeSummary.totalCents + estimatedCents,
+    };
+  }, [appliedQuery, firstPage, status]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -324,7 +342,7 @@ export function AdminFinanceScreen({
               <>
                 <Text style={styles.sectionTitle}>Resumo do mes</Text>
                 <View style={styles.metrics}>
-                  <SummaryMetric label="Previsto" value={money(summary.totalCents)} />
+                  <SummaryMetric label={forecast ? "Previsto (lançado)" : "Previsto"} value={money(summary.totalCents)} />
                   <SummaryMetric label="Recebido" value={money(summary.paidCents)} />
                   <SummaryMetric label="Pendente" value={money(summary.pendingCents)} />
                   <SummaryMetric label="Atrasado" value={money(summary.overdueCents)} />
@@ -335,6 +353,29 @@ export function AdminFinanceScreen({
                   </Text>
                 ) : null}
               </>
+            ) : null}
+
+            {forecast && firstPage ? (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Previsão estimada · {months[firstPage.period.month - 1]}/{firstPage.period.year} · {unit === "ALL" ? "Todas as unidades" : unitLabels[unit]}
+                </Text>
+                <View style={styles.metrics}>
+                  <SummaryMetric label="Previsão com referências" value={forecast.missingCount > 0 && forecast.estimatedCount === 0 && firstPage.scopeSummary.studentsCount === 0 ? "A definir" : money(forecast.totalCents)} />
+                  <SummaryMetric label="Parcela estimada" value={forecast.missingCount > 0 && forecast.estimatedCount === 0 ? "A definir" : money(forecast.estimatedCents)} />
+                </View>
+                <Text style={styles.stateText}>
+                  Lançamentos reais + {forecast.estimatedCount} referência(s) com valor de dezembro/{firstPage.period.year - 1}.
+                </Text>
+                {forecast.missingCount > 0 ? (
+                <Text style={styles.warning}>
+                  {forecast.missingCount} referência(s) sem valor, fora da previsão.
+                </Text>
+                ) : null}
+                <Text style={styles.stateText}>
+                  Estimativa para planejamento, sem cobrança.
+                </Text>
+              </View>
             ) : null}
 
             {status === "ALL" && firstPage?.previousYearStudents?.length ? (

@@ -400,3 +400,28 @@ Valor, vencimento e forma de pagamento são identificados como referência;
 sem detalhes, a ficha informa que estão indisponíveis. As fichas não possuem
 ações, não alteram totais e não indicam pagamento ou dívida. A Agenda mantém
 a lista compacta anterior.
+
+### Previsão estimada no Financeiro ADMIN
+
+O resumo `Previsto (lançado)` preserva o total real da API. Um bloco separado,
+identificado por mês/ano e unidade, mostra a `Previsão com referências`: o total
+real do mês mais os valores conhecidos das referências de dezembro anterior
+sem mensalidade no mês. A `Parcela estimada` aparece separadamente. Referências
+sem detalhes/valor são contadas como `sem valor` e ficam fora da soma; zero
+explícito continua sendo um valor conhecido.
+Se houver somente referências sem valor conhecido e nenhum lançamento real,
+a previsão mostra `A definir`, sem apresentar zero como estimativa confirmada.
+
+O bloco aparece somente em situação `Todos`, sem busca aplicada e quando a
+primeira resposta contém referências em `previousYearStudents`. Sem referências,
+a interface anterior permanece preservada; avisos de valores ausentes aparecem
+somente quando há referências sem valor.
+`scopeSummary` já contém todos os lançamentos do mês/unidade e as referências
+da primeira página são completas nesse escopo, mesmo quando os lançamentos
+possuem outras páginas. A previsão usa esses dois campos, sem somar itens das
+páginas nem repetir referências ao carregar mais. Em respostas antigas sem o
+campo opcional, a previsão permanece indisponível.
+
+A previsão é somente visual e destinada ao planejamento. Não cria dados nem
+altera cobranças, recebidos, pendentes, atrasados, exportações ou contratos da
+API. A lista de referências mantém seu comportamento anterior nos filtros.

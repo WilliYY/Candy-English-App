@@ -75,6 +75,99 @@ const finance: MobileAdminFinance = {
 };
 
 describe("AdminFinanceScreen", () => {
+  function renderFinance(getAdminFinance: jest.Mock) {
+    return render(
+      <AdminFinanceScreen client={{ getAdminFinance }} initialPeriod={{ month: 1, year: 2027 }} onBack={jest.fn()} onOpenActivity={jest.fn()} onOpenPayment={jest.fn()} />,
+      { wrapper: createWrapper() },
+    );
+  }
+
+  it("combines complete real totals with known references without counting payment pages twice", async () => {
+    const references = [
+      { id: "reference-1", name: "Bia Fictícia", unit: "IVATE", reference: { amountCents: 27000, paymentDay: 12, paymentMethod: "PIX" } },
+      { id: "reference-2", name: "Caio Fictício", unit: "DOURADINA", reference: null },
+    ];
+    const getAdminFinance = jest.fn(async ({ cursor }) => ({
+      ...finance,
+      period: { month: 1, year: 2027 },
+      scopeSummary: { ...summary, totalCents: 70000, studentsCount: 2 },
+      items: [{ ...finance.items[0], id: cursor ? "payment-2" : "payment-1" }],
+      total: 2,
+      nextCursor: cursor ? null : "payment-1",
+      ...(cursor ? {} : { previousYearStudents: references }),
+    }));
+    const view = await renderFinance(getAdminFinance);
+    expect(await view.findByText("Previsão estimada · Jan/2027 · Todas as unidades")).toBeTruthy();
+    expect(view.getByText(/970,00/)).toBeTruthy();
+    expect(view.getByText("1 referência(s) sem valor, fora da previsão.")).toBeTruthy();
+    expect(view.getByText(/Lançamentos reais \+ 1 referência/)).toBeTruthy();
+    expect(view.getByText("Previsto (lançado)")).toBeTruthy();
+    expect(view.getByText(/700,00/)).toBeTruthy();
+    await fireEvent.press(view.getByText("Carregar mais"));
+    await waitFor(() => expect(view.queryByText("Carregar mais")).toBeNull());
+    expect(view.getAllByText(/970,00/)).toHaveLength(1);
+    expect(view.getAllByText("Bia Fictícia")).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it("shows A definir for references without known amounts, without treating them as zero", async () => {
+    const getAdminFinance = jest.fn(async () => ({
+      ...finance,
+      items: [],
+      total: 0,
+      scopeSummary: { ...summary, studentsCount: 0, totalCents: 0, pendingCents: 0, overdueCents: 0 },
+      previousYearStudents: [
+        { id: "reference-1", name: "Bia Fictícia", unit: "IVATE", reference: null },
+        { id: "reference-2", name: "Caio Fictício", unit: "IVATE" },
+      ],
+    }));
+    const view = await renderFinance(getAdminFinance);
+    expect(await view.findAllByText("A definir")).toHaveLength(2);
+    expect(view.getByText("2 referência(s) sem valor, fora da previsão.")).toBeTruthy();
+    await view.unmount();
+  });
+
+  it("treats explicit zero as a known reference amount", async () => {
+    const view = await renderFinance(jest.fn(async () => ({
+      ...finance,
+      previousYearStudents: [{ id: "reference-1", name: "Bia Fictícia", unit: "IVATE", reference: { amountCents: 0, paymentDay: 12, paymentMethod: "PIX" } }],
+    })));
+    expect(await view.findByText(/Lançamentos reais \+ 1 referência/)).toBeTruthy();
+    expect(view.queryByText(/referência\(s\) sem valor/)).toBeNull();
+    expect(view.queryByText("A definir")).toBeNull();
+    await view.unmount();
+  });
+
+  it("preserves the existing summary when the reference list is empty", async () => {
+    const view = await renderFinance(jest.fn(async () => ({ ...finance, previousYearStudents: [] })));
+    expect(await view.findByText("Previsto")).toBeTruthy();
+    expect(view.queryByText(/Previsão estimada/)).toBeNull();
+    expect(view.queryByText("Previsto (lançado)")).toBeNull();
+    await view.unmount();
+  });
+
+  it("hides the forecast for old responses, searches and status filters and uses the selected unit", async () => {
+    const getAdminFinance = jest.fn(async ({ unit }) => ({
+      ...finance,
+      period: { month: 1, year: 2027 },
+      ...(unit === "ALL" ? {} : { previousYearStudents: [{ id: "reference-1", name: "Bia Fictícia", unit: "DOURADINA", reference: { amountCents: 27000, paymentDay: 12, paymentMethod: "PIX" } }] }),
+    }));
+    const view = await renderFinance(getAdminFinance);
+    expect(await view.findByText("Ana Candy")).toBeTruthy();
+    expect(view.queryByText(/Previsão estimada/)).toBeNull();
+    await fireEvent.press(view.getByLabelText("Filtrar unidade Douradina"));
+    expect(await view.findByText("Previsão estimada · Jan/2027 · Douradina")).toBeTruthy();
+    await fireEvent.changeText(view.getByLabelText("Buscar aluno no financeiro"), "Bia");
+    await fireEvent.press(view.getByLabelText("Pesquisar financeiro"));
+    await waitFor(() => expect(view.queryByText(/Previsão estimada/)).toBeNull());
+    await fireEvent.changeText(view.getByLabelText("Buscar aluno no financeiro"), "");
+    await fireEvent.press(view.getByLabelText("Pesquisar financeiro"));
+    expect(await view.findByText(/Previsão estimada/)).toBeTruthy();
+    await fireEvent.press(view.getByLabelText("Filtrar status Recebidos"));
+    await waitFor(() => expect(view.queryByText(/Previsão estimada/)).toBeNull());
+    await view.unmount();
+  });
+
   it("accepts optional reference data and rejects operational fields in reference rows", () => {
     const response = { ok: true, finance };
     expect(adminFinanceResponseSchema.safeParse(response).success).toBe(true);
