@@ -83,6 +83,9 @@ demais operações de escrita segue conforme
 
 ## Documentação
 
+- [`docs/admin-finance-editor.md`](docs/admin-finance-editor.md): ajustes
+  administrativos de previsão, mensalidade e horário das aulas.
+
 - [`docs/auditoria-2026-11-22.md`](docs/auditoria-2026-11-22.md): correções de concorrência, mensagens, arquivos privados e competências.
 
 - [`docs/spec.md`](docs/spec.md): escopo, arquitetura, segurança e critérios de

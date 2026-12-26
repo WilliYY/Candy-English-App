@@ -45,6 +45,12 @@ import {
   type MobileAdminOperations,
 } from "@/lib/api/admin-operations-contracts";
 import {
+  adminFinanceEditorResponseSchema,
+  adminFinanceEditorMutationResponseSchema,
+  type FinanceEditorPeriod,
+  type AdminFinanceEditorUpdateInput,
+} from "@/lib/api/admin-finance-editor-contracts";
+import {
   adminFinanceActivityResponseSchema,
   adminFinanceExpenseMutationResponseSchema,
   adminFinancePaymentMutationResponseSchema,
@@ -2099,6 +2105,21 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
         );
       }
       return parsed.data.activity;
+    },
+
+    async getAdminFinanceEditor(input: FinanceEditorPeriod) {
+      const search = new URLSearchParams({ studentId: input.studentId, year: String(input.year), month: String(input.month) });
+      const response = await authenticatedRequest(`/admin/finance/editor?${search.toString()}`, { method: "GET" });
+      const parsed = adminFinanceEditorResponseSchema.safeParse(await response.json());
+      if (!parsed.success) throw new ApiError("INVALID_RESPONSE", "O servidor ainda não disponibilizou o editor financeiro.", 502);
+      return parsed.data.editor;
+    },
+
+    async updateAdminFinanceEditor(input: AdminFinanceEditorUpdateInput) {
+      const response = await authenticatedRequest("/admin/finance/editor", { method: "POST", body: JSON.stringify(input) });
+      const parsed = adminFinanceEditorMutationResponseSchema.safeParse(await response.json());
+      if (!parsed.success) throw new ApiError("INVALID_RESPONSE", "O servidor não confirmou a alteração. Atualize os dados antes de continuar.", 502);
+      return parsed.data;
     },
 
     async getAdminFinancePayment(

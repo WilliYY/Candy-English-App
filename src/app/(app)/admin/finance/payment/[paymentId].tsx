@@ -16,6 +16,7 @@ export default function AdminFinancePaymentRoute() {
     <AdminFinancePaymentScreen
       onBack={() => router.back()}
       paymentId={paymentId}
+      onOpenEditor={(payment) => router.push({ pathname: "/admin/finance", params: { editStudentId: payment.studentId, year: payment.year, month: payment.month, name: payment.name } })}
     />
   );
 }

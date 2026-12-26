@@ -27,6 +27,7 @@ type Props = {
   onBack: () => void;
   onOpenActivity: () => void;
   onOpenPayment: (paymentId: string) => void;
+  onOpenEditor?: (studentId: string, year: number, month: number, name: string) => void;
 };
 
 const months = [
@@ -139,6 +140,7 @@ export function AdminFinanceScreen({
   onBack,
   onOpenActivity,
   onOpenPayment,
+  onOpenEditor,
 }: Props) {
   const api = client ?? getMobileApi();
   const now = new Date();
@@ -405,6 +407,9 @@ export function AdminFinanceScreen({
                         <Text style={styles.warning}>Forma de pagamento de referência: {student.reference.paymentMethod}</Text>
                       </>
                     ) : <Text style={styles.warning}>Detalhes de referência indisponíveis.</Text>}
+                    {onOpenEditor && <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${student.name}`} onPress={() => onOpenEditor(student.id, firstPage.period.year, firstPage.period.month, student.name)} style={styles.loadMore}>
+                      <Text style={styles.loadMoreText}>Editar valor, vencimento e aulas</Text>
+                    </Pressable>}
                   </View>
                 ))}
               </View>

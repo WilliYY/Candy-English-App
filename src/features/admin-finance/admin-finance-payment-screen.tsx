@@ -25,7 +25,7 @@ type Client = Pick<
   ReturnType<typeof getMobileApi>,
   "getAdminFinancePayment" | "updateAdminFinancePayment"
 >;
-type Props = { client?: Client; onBack: () => void; paymentId: string };
+type Props = { client?: Client; onBack: () => void; paymentId: string; onOpenEditor?: (payment: MobileAdminFinanceItem) => void };
 
 const statusLabels = {
   INCOMPLETE: "Cadastro incompleto",
@@ -39,10 +39,12 @@ function PaymentEditor({
   api,
   onBack,
   payment,
+  onOpenEditor,
 }: {
   api: Client;
   onBack: () => void;
   payment: MobileAdminFinanceItem;
+  onOpenEditor?: Props["onOpenEditor"];
 }) {
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState(() => formatMoneyInput(payment.amountCents));
@@ -133,6 +135,9 @@ function PaymentEditor({
           <Text style={styles.identityMeta}>{installment} · {payment.paymentMethod}</Text>
         </View>
 
+        {onOpenEditor && <Pressable accessibilityRole="button" disabled={mutation.isPending} onPress={() => onOpenEditor(payment)} style={styles.loadMore}>
+          <Text style={styles.loadMoreText}>Editar vencimento, forma de pagamento e aulas</Text>
+        </Pressable>}
         <Text style={styles.sectionTitle}>Alterar pagamento</Text>
         <Text style={styles.formLabel}>VALOR</Text>
         <TextInput
@@ -185,7 +190,7 @@ function PaymentEditor({
   );
 }
 
-export function AdminFinancePaymentScreen({ client, onBack, paymentId }: Props) {
+export function AdminFinancePaymentScreen({ client, onBack, paymentId, onOpenEditor }: Props) {
   const api = client ?? getMobileApi();
   const payment = useQuery({
     queryFn: () => api.getAdminFinancePayment(paymentId),
@@ -197,5 +202,5 @@ export function AdminFinancePaymentScreen({ client, onBack, paymentId }: Props) 
   if (payment.isError || !payment.data) {
     return <SafeAreaView style={styles.safeArea}><Pressable onPress={() => void payment.refetch()} style={styles.stateCard}><Text style={styles.stateTitle}>Pagamento indisponivel</Text><Text style={styles.stateText}>Toque para tentar novamente.</Text></Pressable></SafeAreaView>;
   }
-  return <PaymentEditor api={api} key={payment.data.updatedAt} onBack={onBack} payment={payment.data} />;
+  return <PaymentEditor api={api} key={payment.data.updatedAt} onBack={onBack} onOpenEditor={onOpenEditor} payment={payment.data} />;
 }

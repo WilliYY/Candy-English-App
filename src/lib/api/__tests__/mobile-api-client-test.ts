@@ -88,6 +88,20 @@ it("queries absent monthly payments and opens January 2027 with explicit confirm
   expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual(input);
 });
 
+it("loads and updates the administrative finance editor with the selected period and opaque version", async () => {
+  const editor = { version: "opaque-v1", kind: "FORECAST", amountCents: 30000, paymentDay: 10, paymentMethod: "PIX", agenda: null };
+  const fetcher = jest.fn().mockResolvedValueOnce(jsonResponse(200, { ok: true, editor })).mockResolvedValueOnce(jsonResponse(200, { ok: true, message: "Salvo" }));
+  const client = createMobileApiClient({ baseUrl: "https://candy.example", fetcher, getDeviceIdentity: async () => device, sessionStore: createMemoryStore(sessionPayload()).store });
+  const period = { studentId: "student/fictional", year: 2027, month: 1 };
+  await expect(client.getAdminFinanceEditor(period)).resolves.toEqual(editor);
+  const input = { ...period, version: "opaque-v1", action: "CREATE" as const, amountCents: 30000, paymentDay: 10, paymentMethod: "PIX" as const };
+  await expect(client.updateAdminFinanceEditor(input)).resolves.toMatchObject({ message: "Salvo" });
+  expect(new URL(fetcher.mock.calls[0]![0]).searchParams.get("studentId")).toBe(period.studentId);
+  expect(fetcher.mock.calls[1]![0]).toBe("https://candy.example/api/mobile/v1/admin/finance/editor");
+  expect(fetcher.mock.calls[1]![1].method).toBe("POST");
+  expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual(input);
+});
+
 describe("MobileApiClient", () => {
   it("signs in without persisting the password", async () => {
     const memory = createMemoryStore();
