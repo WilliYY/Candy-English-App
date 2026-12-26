@@ -195,11 +195,11 @@ describe("AdminFinanceScreen", () => {
     expect(view.getByText("Bruna Referência")).toBeTruthy();
     expect(view.getByText("Douradina · Jan/2027")).toBeTruthy();
     expect(view.getByText("Sem lançamento")).toBeTruthy();
-    expect(view.getByText("Referência de dezembro/2026")).toBeTruthy();
+    expect(view.getByText("Previsão do mês")).toBeTruthy();
     expect(view.getByText(/Valor de referência:.*270,00/)).toBeTruthy();
     expect(view.getByText("Vencimento de referência: dia 12")).toBeTruthy();
     expect(view.getByText("Forma de pagamento de referência: PIX")).toBeTruthy();
-    expect(view.getByText("Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.")).toBeTruthy();
+    expect(view.getByText("Os valores entram só na previsão até o lançamento da mensalidade.")).toBeTruthy();
     expect(view.getByText("1 resultado(s)")).toBeTruthy();
     expect(view.queryByLabelText("Abrir pagamento de Bruna Referência")).toBeNull();
     await view.unmount();

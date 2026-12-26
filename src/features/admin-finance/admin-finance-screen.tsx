@@ -367,7 +367,7 @@ export function AdminFinanceScreen({
                   <SummaryMetric label="Parcela estimada" value={forecast.missingCount > 0 && forecast.estimatedCount === 0 ? "A definir" : money(forecast.estimatedCents)} />
                 </View>
                 <Text style={styles.stateText}>
-                  Lançamentos reais + {forecast.estimatedCount} referência(s) com valor de dezembro/{firstPage.period.year - 1}.
+                  Lançamentos reais + {forecast.estimatedCount} referência(s) com valor previsto para o mês.
                 </Text>
                 {forecast.missingCount > 0 ? (
                 <Text style={styles.warning}>
@@ -386,7 +386,7 @@ export function AdminFinanceScreen({
                   Alunos de {firstPage.period.year - 1} · referência
                 </Text>
                 <Text style={styles.stateText}>
-                  Sem mensalidade lançada neste mês. Lista de referência, fora dos totais.
+                  Os valores entram só na previsão até o lançamento da mensalidade.
                 </Text>
                 {firstPage.previousYearStudents.map((student) => (
                   <View key={student.id} style={styles.card}>
@@ -399,7 +399,7 @@ export function AdminFinanceScreen({
                         <Text style={styles.badgeText}>Sem lançamento</Text>
                       </View>
                     </View>
-                    <Text style={styles.warning}>Referência de dezembro/{firstPage.period.year - 1}</Text>
+                    <Text style={styles.warning}>Previsão do mês</Text>
                     {student.reference ? (
                       <>
                         <Text style={styles.cardMeta}>Valor de referência: {money(student.reference.amountCents)}</Text>

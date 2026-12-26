@@ -75,7 +75,7 @@ function EditorForm({ editor, period, api, onSaved, onReload }: {
     }
     confirm({ ...period, version: editor.agenda.version, action: "AGENDA", time, weekdays: [...days].sort(), applyMonth },
       applyMonth ? "Aplicar aulas no mês?" : "Salvar horário padrão?",
-      applyMonth ? `Ajustar ou criar as aulas de ${period.month}/${period.year} a partir de hoje, nos dias e horário selecionados?`
+      applyMonth ? `Aplicar a rotina em ${period.month}/${period.year}? As aulas previstas a partir de hoje poderão ser criadas, ajustadas ou retiradas. Presenças e reposições serão mantidas.`
         : "Salvar os dias e horário padrão para este aluno?");
   }
   return <>
