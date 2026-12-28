@@ -119,6 +119,7 @@ import {
   type TeacherCattyArtifactStatusInput,
   type TeacherCattyLearningInput,
 } from "@/lib/api/teacher-catty-contracts";
+import { teacherPracticeResponse, type TeacherPracticeFilters } from "@/lib/api/teacher-catty-practice";
 
 export type {
   AdminAgendaAttendanceInput,
@@ -2998,6 +2999,21 @@ export function createMobileApiClient(options: MobileApiClientOptions) {
       }
 
       return parsed.data.threads;
+    },
+
+    async getTeacherCattyPractice(filters: TeacherPracticeFilters = {}) {
+      const query = Object.entries(filters)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(String(value)))
+        .join("&");
+      const response = await authenticatedRequest(
+        "/teacher/catty/practice" + (query ? "?" + query : ""), { method: "GET" },
+      );
+      const parsed = teacherPracticeResponse.safeParse(await response.json());
+      if (!parsed.success) {
+        throw new ApiError("INVALID_RESPONSE", "Resposta de prática inválida.", 502);
+      }
+      return parsed.data.practice;
     },
 
     async getTeacherCattyManagement(): Promise<MobileTeacherCattyManagement> {

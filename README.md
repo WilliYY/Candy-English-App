@@ -1,5 +1,17 @@
 # Candy English App
 
+## Prática com a Catty
+
+No chat, abra **Praticar com a Catty** para escolher uma revisão, acompanhar o progresso,
+iniciar um desafio ou ensaiar uma conversa. O atalho preenche a mensagem para conferência.
+A pronúncia abre a área autenticada no navegador e pode pedir login. O app continua
+sem solicitar microfone. A gravação é temporária e local no navegador.
+
+Professoras acessam **Learning → Prática e evolução**. O administrador encontra o
+painel em **Praticar com a Catty**. O serviço protegido usa
+`GET /api/mobile/v1/teacher/catty/practice`. Relatórios e exercícios usam o mesmo
+backend do site. A tela nova requer atualização nativa e o chat antigo permanece compatível.
+
 Aplicativo nativo Android e iOS do Candy English para alunos, professoras e
 administração.
 

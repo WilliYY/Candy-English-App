@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +16,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { styles } from "@/features/catty/catty-screen.styles";
+import { TeacherCattyPracticePanel } from "@/features/catty/teacher-catty-practice-panel";
+import { getApiBaseUrl } from "@/config/env";
 import { getMobileApi } from "@/lib/api/mobile-api";
 import type {
   MobileCattyContext,
@@ -68,6 +72,7 @@ export function CattyScreen({
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
   const [message, setMessage] = useState("");
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const historyKey = ["catty-history", context.area, context.task ?? "default"];
   const history = useQuery({
     queryFn: () => api.getCattyHistory(context),
@@ -153,6 +158,25 @@ export function CattyScreen({
           ) : null}
         </View>
 
+        <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: practiceOpen }}
+            onPress={() => setPracticeOpen(value => !value)} style={styles.quickButton}>
+            <Text style={styles.quickButtonText}>{practiceOpen ? "Fechar prática" : "Praticar com a Catty"}</Text>
+          </Pressable>
+          {practiceOpen ? <ScrollView style={{ maxHeight: 190 }} keyboardShouldPersistTaps="handled">
+            <View style={styles.quickList}>
+              <Pressable accessibilityRole="link" style={styles.quickButton} onPress={async () => {
+                try { await Linking.openURL(getApiBaseUrl() + "/ava/pronuncia"); }
+                catch { Alert.alert("Pronúncia", "Abra a prática de pronúncia pelo site da Candy."); }
+              }}><Text style={styles.quickButtonText}>Pronúncia no navegador</Text></Pressable>
+              {role === "STUDENT" && ["Revisar", "Meu progresso", "Desafio da semana", "Simular restaurante", "Simular aeroporto", "Simular hotel", "Simular entrevista", "Simular cotidiano"].map(text =>
+                <Pressable key={text} accessibilityRole="button" onPress={() => { setMessage(text); setPracticeOpen(false); }} style={styles.quickButton}>
+                  <Text style={styles.quickButtonText}>{text}</Text>
+                </Pressable>)}
+            </View>
+            {role === "ADMIN" && <TeacherCattyPracticePanel />}
+          </ScrollView> : null}
+        </View>
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"

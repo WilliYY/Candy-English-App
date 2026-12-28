@@ -57,6 +57,12 @@ describe("CattyScreen", () => {
     );
 
     expect(await view.findByText("Hello! = Ola!")).toBeTruthy();
+    await fireEvent.press(view.getByText("Praticar com a Catty"));
+    expect(view.getByText("Pronúncia no navegador")).toBeTruthy();
+    expect(view.queryByText("Prática e evolução")).toBeNull();
+    await fireEvent.press(view.getByText("Simular aeroporto"));
+    expect(view.getByLabelText("Mensagem para a Catty").props.value).toBe("Simular aeroporto");
+    expect(sendCattyMessage).not.toHaveBeenCalled();
     await fireEvent.changeText(
       view.getByLabelText("Mensagem para a Catty"),
       "Good morning",

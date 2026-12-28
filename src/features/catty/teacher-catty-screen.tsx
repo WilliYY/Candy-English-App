@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { styles } from "@/features/catty/teacher-catty-screen.styles";
+import { TeacherCattyPracticePanel } from "@/features/catty/teacher-catty-practice-panel";
 import { getMobileApi } from "@/lib/api/mobile-api";
 import type {
   MobileTeacherCattyArtifactStatus,
@@ -239,6 +240,7 @@ export function TeacherCattyScreen({
           />
         }
       >
+        <TeacherCattyPracticePanel />
         <View style={styles.guardCard}>
           <Text style={styles.guardTitle}>Fluxo seguro e compartilhado</Text>
           <Text style={styles.guardText}>
