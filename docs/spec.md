@@ -49,6 +49,14 @@ O aplicativo atenderá:
 - Perfil e avatar.
 - Aula ao vivo quando habilitada.
 - Catty autenticada com o mesmo escopo seguro do site.
+- Atalhos de prática preenchem o campo da mensagem e aguardam o envio pelo aluno.
+  Uma resposta da Catty pode oferecer um botão para abrir uma das 12 situações de
+  pronúncia no navegador. O app reconhece apenas a primeira linha completa
+  `Pronúncia · <id>` ou `Pronunciation · <id>`. Aceita `water`, `flight`, `hotel`,
+  `work`, `weekend`, `soccer`, `breakfast`, `tickets`, `library`, `directions`,
+  `classroom` e `shopping`. O destino é montado com a origem configurada e
+  `/ava/pronuncia?practice=<id>`. URLs de mensagens e texto do aluno não definem
+  o destino. A sessão web pode exigir novo login. Sem mudança no contrato da API.
 - Notificações de aula, mensagem, tarefa, correção e conquista.
 
 ### TEACHER

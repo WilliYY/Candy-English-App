@@ -4,8 +4,13 @@
 
 No chat, abra **Praticar com a Catty** para escolher uma revisão, acompanhar o progresso,
 iniciar um desafio ou ensaiar uma conversa. O atalho preenche a mensagem para conferência.
-A pronúncia abre a área autenticada no navegador e pode pedir login. O app continua
-sem solicitar microfone. A gravação é temporária e local no navegador.
+Alunos também podem consultar o **Dicionário**, praticar **Gramática** e ensaiar
+compras, uma visita à biblioteca ou uma viagem. Confira o texto e toque em enviar.
+
+O atalho **Pronúncia no navegador** abre a área autenticada e pode pedir login.
+Quando a Catty indica uma das 12 situações, toque em **Praticar esta frase no navegador**
+para abrir o exercício correspondente. O app continua sem solicitar microfone.
+A gravação é temporária e local no navegador.
 
 Professoras acessam **Learning → Prática e evolução**. O administrador encontra o
 painel em **Praticar com a Catty**. O serviço protegido usa

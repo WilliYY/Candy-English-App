@@ -54,6 +54,32 @@ const quickPrompts = [
   "Corrija meu ingles com carinho",
 ] as const;
 
+const practicePrompts = [
+  "Revisar", "Meu progresso", "Desafio da semana", "Dicionário", "Gramática",
+  "Simular restaurante", "Simular aeroporto", "Simular hotel", "Simular entrevista",
+  "Simular cotidiano", "Simular compras", "Simular biblioteca", "Simular viagem",
+] as const;
+
+const speakingIds = new Set([
+  "water", "flight", "hotel", "work", "weekend", "soccer",
+  "breakfast", "tickets", "library", "directions", "classroom", "shopping",
+]);
+
+function pronunciationExercise(item: MobileCattyMessage) {
+  if (item.from !== "catty") return null;
+  const id = /^(?:Pronúncia|Pronunciation) · ([a-z-]+)(?:\r?\n|$)/.exec(item.text)?.[1];
+  return id && speakingIds.has(id) ? id : null;
+}
+
+async function openPronunciation(id?: string) {
+  const query = id && speakingIds.has(id) ? "?practice=" + id : "";
+  try {
+    await Linking.openURL(getApiBaseUrl() + "/ava/pronuncia" + query);
+  } catch {
+    Alert.alert("Pronúncia", "Abra a prática de pronúncia pelo site da Candy.");
+  }
+}
+
 function contextForRole(role: Role): MobileCattyContext {
   return {
     area:
@@ -165,11 +191,10 @@ export function CattyScreen({
           </Pressable>
           {practiceOpen ? <ScrollView style={{ maxHeight: 190 }} keyboardShouldPersistTaps="handled">
             <View style={styles.quickList}>
-              <Pressable accessibilityRole="link" style={styles.quickButton} onPress={async () => {
-                try { await Linking.openURL(getApiBaseUrl() + "/ava/pronuncia"); }
-                catch { Alert.alert("Pronúncia", "Abra a prática de pronúncia pelo site da Candy."); }
-              }}><Text style={styles.quickButtonText}>Pronúncia no navegador</Text></Pressable>
-              {role === "STUDENT" && ["Revisar", "Meu progresso", "Desafio da semana", "Simular restaurante", "Simular aeroporto", "Simular hotel", "Simular entrevista", "Simular cotidiano"].map(text =>
+              <Pressable accessibilityRole="link" style={styles.quickButton} onPress={() => void openPronunciation()}>
+                <Text style={styles.quickButtonText}>Pronúncia no navegador</Text>
+              </Pressable>
+              {role === "STUDENT" && practicePrompts.map(text =>
                 <Pressable key={text} accessibilityRole="button" onPress={() => { setMessage(text); setPracticeOpen(false); }} style={styles.quickButton}>
                   <Text style={styles.quickButtonText}>{text}</Text>
                 </Pressable>)}
@@ -248,6 +273,7 @@ export function CattyScreen({
 
           {visibleMessages.map((item) => {
             const mine = item.from === "user";
+            const exercise = pronunciationExercise(item);
 
             return (
               <View
@@ -270,6 +296,11 @@ export function CattyScreen({
                   >
                     {item.text}
                   </Text>
+                  {exercise && (
+                    <Pressable accessibilityRole="link" style={styles.quickButton} onPress={() => void openPronunciation(exercise)}>
+                      <Text style={styles.quickButtonText}>Praticar esta frase no navegador</Text>
+                    </Pressable>
+                  )}
                 </View>
               </View>
             );
