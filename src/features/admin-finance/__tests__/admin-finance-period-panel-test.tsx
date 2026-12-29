@@ -24,6 +24,7 @@ it("continues an empty candidate page and opens January 2027 only after confirma
   await view.findByText("Aluno fictício");
   expect(getAdminFinancePeriodCandidates).toHaveBeenLastCalledWith({ year: 2027, month: 1, unit: "ALL", limit: 100, cursor: "next" });
   await fireEvent.press(view.getByLabelText("Abrir mensalidade de Aluno fictício"));
+  expect(alert.mock.calls.at(-1)?.[1]).toContain("uma única pendência com o valor, vencimento e forma de pagamento vigentes nesse mês");
   expect(openAdminFinancePeriod).not.toHaveBeenCalled();
   const confirm = alert.mock.calls.at(-1)?.[2]?.find((button) => button.text === "Confirmar")?.onPress;
   await act(async () => { confirm?.(); confirm?.(); });

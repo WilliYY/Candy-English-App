@@ -17,7 +17,7 @@ async function mount(data = editor, update = jest.fn(async () => ({ ok: true as 
   const get = jest.fn(async () => data);
   const view = await render(<QueryClientProvider client={cache}><AdminFinanceEditorScreen {...period} name="Aluno fictício" onBack={jest.fn()} client={{ getAdminFinanceEditor: get, updateAdminFinanceEditor: update }} /></QueryClientProvider>);
   await view.findByLabelText("Valor mensal");
-  return { view, get, update };
+  return { view, get, update, cache };
 }
 function accept() {
   const call = jest.mocked(Alert.alert).mock.calls.at(-1);
@@ -32,12 +32,21 @@ describe("Editor financeiro administrativo", () => {
     expect(adminFinanceEditorResponseSchema.safeParse({ ok: true, editor: { ...editor, agenda: { ...editor.agenda, weekdays: [7] } } }).success).toBe(false);
     expect(adminFinanceEditorResponseSchema.safeParse({ ok: true, editor: { ...editor, agenda: { ...editor.agenda, time: "25:00" } } }).success).toBe(false);
   });
-  it("salva apenas a previsão depois de confirmar e impede submissão dupla", async () => {
+  it("confirma a previsão recorrente sem pendência e impede submissão dupla", async () => {
     let resolve!: (result: { ok: true; message: string }) => void;
     const update = jest.fn(() => new Promise<{ ok: true; message: string }>((done) => { resolve = done; }));
-    const { view } = await mount(editor, update);
+    const { view, cache } = await mount(editor, update);
+    const february = ["admin-finance-editor", period.studentId, period.year, 2];
+    const other = ["admin-finance-editor", "other", period.year, 2];
+    cache.setQueryData(february, editor);
+    cache.setQueryData(other, editor);
     await fireEvent.changeText(view.getByLabelText("Valor mensal"), "325,50");
     await fireEvent.press(view.getByText("Salvar previsão"));
+    expect(view.getByText(/A partir de 01\/2027.*padrão dos meses sem lançamento até nova alteração/)).toBeTruthy();
+    const message = jest.mocked(Alert.alert).mock.calls.at(-1)?.[1];
+    expect(message).toContain("Salvar a previsão não cria pendência.");
+    expect(message).toContain("padrão dos meses sem lançamento até nova alteração");
+    expect(message).toContain("Os demais lançamentos serão mantidos.");
     expect(update).not.toHaveBeenCalled();
     const submit = accept();
     await act(async () => { submit?.(); submit?.(); });
@@ -45,18 +54,27 @@ describe("Editor financeiro administrativo", () => {
     expect(update).toHaveBeenCalledWith({ ...period, version: "financial-v1", action: "FORECAST", amountCents: 32550, paymentDay: 10, paymentMethod: "PIX" });
     await act(async () => resolve({ ok: true, message: "Previsão salva" }));
     expect(await view.findByText("Previsão salva")).toBeTruthy();
+    expect(cache.getQueryState(february)?.isInvalidated).toBe(true);
+    expect(cache.getQueryState(other)?.isInvalidated).toBe(false);
   });
-  it("abre somente o mês com ação explícita CREATE", async () => {
+  it("confirma uma única pendência e o padrão dos próximos meses com CREATE", async () => {
     const { view, update } = await mount();
-    await fireEvent.press(view.getByText("Lançar somente este mês"));
+    await fireEvent.press(view.getByText("Lançar mensalidade"));
+    const message = jest.mocked(Alert.alert).mock.calls.at(-1)?.[1];
+    expect(message).toContain("uma única pendência em 01/2027");
+    expect(message).toContain("padrão dos meses sem lançamento até nova alteração");
     expect(update).not.toHaveBeenCalled();
     await act(async () => accept()?.());
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ ...period, action: "CREATE", version: "financial-v1" }));
   });
   it("ajusta mensalidade existente sem enviar status de pagamento", async () => {
     const { view, update } = await mount({ ...editor, kind: "PAYMENT" });
-    expect(view.queryByText("Lançar somente este mês")).toBeNull();
+    expect(view.queryByText("Lançar mensalidade")).toBeNull();
     await fireEvent.press(view.getByText("Salvar mensalidade"));
+    const message = jest.mocked(Alert.alert).mock.calls.at(-1)?.[1];
+    expect(message).toContain("01/2027 será atualizada sem mudar a situação do pagamento");
+    expect(message).toContain("padrão dos meses sem lançamento até nova alteração");
+    expect(message).toContain("Os demais lançamentos serão mantidos.");
     await act(async () => accept()?.());
     expect(update).toHaveBeenCalledWith({ ...period, version: "financial-v1", action: "UPDATE", amountCents: 30000, paymentDay: 10, paymentMethod: "PIX" });
   });

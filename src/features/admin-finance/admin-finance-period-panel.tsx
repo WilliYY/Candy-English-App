@@ -34,7 +34,7 @@ export function AdminFinancePeriodPanel({ api, year, month, unit }: { api: Finan
     pending.current = true;
     let submitted = false;
     const input: AdminFinancePeriodCreateInput = { studentId, year, month, confirmCreate: true };
-    Alert.alert("Abrir mensalidade?", `${name} · ${String(month).padStart(2, "0")}/${year}. O valor será calculado pelo cadastro financeiro atual.`, [
+    Alert.alert("Abrir mensalidade?", `${name} · ${String(month).padStart(2, "0")}/${year}. Será criada uma única pendência com o valor, vencimento e forma de pagamento vigentes nesse mês.`, [
       { text: "Cancelar", style: "cancel", onPress: () => { pending.current = false; } },
       { text: "Confirmar", onPress: () => { if (submitted) return; submitted = true; open.mutate(input); } },
     ], { cancelable: false });

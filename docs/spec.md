@@ -403,17 +403,17 @@ No Financeiro, as referências usam o mesmo padrão visual das fichas mensais,
 com nome, polo, mês/ano consultado e status neutro `Sem lançamento`. O app
 envia também `includePreviousYearDetails=1` somente no GET financeiro. Esse
 opt-in permite `reference` opcional e anulável em cada aluno, contendo apenas
-`amountCents`, `paymentDay` e `paymentMethod` de dezembro do ano anterior.
-Valor, vencimento e forma de pagamento são identificados como referência;
-sem detalhes, a ficha informa que estão indisponíveis. As fichas não possuem
-ações, não alteram totais e não indicam pagamento ou dívida. A Agenda mantém
-a lista compacta anterior.
+`amountCents`, `paymentDay` e `paymentMethod`. O servidor usa o último padrão
+salvo até o mês consultado. Se não houver ajuste, usa dezembro do ano anterior.
+Sem detalhes, a ficha informa que estão indisponíveis. A referência pode ser
+editada no [editor de mensalidade](admin-finance-editor.md) e entra apenas
+na previsão. A Agenda mantém a lista compacta anterior.
 
 ### Previsão estimada no Financeiro ADMIN
 
 O resumo `Previsto (lançado)` preserva o total real da API. Um bloco separado,
-identificado por mês/ano e unidade, mostra a `Previsão com referências`: o total
-real do mês mais os valores conhecidos das referências de dezembro anterior
+identificado por mês/ano e unidade, mostra a `Previsão com referências` ao
+somar o total real do mês e os valores conhecidos das referências vigentes
 sem mensalidade no mês. A `Parcela estimada` aparece separadamente. Referências
 sem detalhes/valor são contadas como `sem valor` e ficam fora da soma; zero
 explícito continua sendo um valor conhecido.
@@ -430,6 +430,7 @@ possuem outras páginas. A previsão usa esses dois campos, sem somar itens das
 páginas nem repetir referências ao carregar mais. Em respostas antigas sem o
 campo opcional, a previsão permanece indisponível.
 
-A previsão é somente visual e destinada ao planejamento. Não cria dados nem
-altera cobranças, recebidos, pendentes, atrasados, exportações ou contratos da
-API. A lista de referências mantém seu comportamento anterior nos filtros.
+Consultar a previsão não cria dados nem altera cobranças, recebidos, pendentes,
+atrasados ou exportações. A ação **Salvar previsão** guarda o padrão dos
+meses sem lançamento até nova alteração. A lista de referências mantém seu
+comportamento anterior nos filtros.

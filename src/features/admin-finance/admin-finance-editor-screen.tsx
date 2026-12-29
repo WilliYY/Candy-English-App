@@ -35,6 +35,8 @@ function EditorForm({ editor, period, api, onSaved, onReload }: {
   const [error, setError] = useState("");
   const gate = useRef(false);
   const disabled = busy || stale;
+  const monthLabel = `${String(period.month).padStart(2, "0")}/${period.year}`;
+  const termsNotice = `A partir de ${monthLabel}, valor, vencimento e forma de pagamento viram o padrão dos meses sem lançamento até nova alteração.`;
 
   function confirm(payload: AdminFinanceEditorUpdateInput, title: string, message: string) {
     if (gate.current || stale) return;
@@ -62,11 +64,14 @@ function EditorForm({ editor, period, api, onSaved, onReload }: {
     if (!amountCents || amountCents > 99_999_999 || !/^\d{1,2}$/.test(day) || Number(day) < 1 || Number(day) > 31 || !method) {
       setError("Informe um valor válido, vencimento de 1 a 31 e forma de pagamento."); return;
     }
+    const effect = {
+      FORECAST: "Salvar a previsão não cria pendência.",
+      CREATE: `Será criada uma única pendência em ${monthLabel}.`,
+      UPDATE: `A mensalidade de ${monthLabel} será atualizada sem mudar a situação do pagamento.`,
+    }[action];
     confirm({ ...period, version: editor.version, action, amountCents, paymentDay: Number(day), paymentMethod: method },
-      action === "CREATE" ? "Lançar mensalidade?" : "Salvar ajustes?",
-      action === "CREATE" ? `Criar uma mensalidade pendente somente em ${period.month}/${period.year}?`
-        : action === "FORECAST" ? `Atualizar a previsão de ${period.month}/${period.year}?`
-          : `Atualizar valor, vencimento e forma de pagamento de ${period.month}/${period.year}, mantendo a situação atual?`);
+      action === "CREATE" ? "Lançar mensalidade?" : action === "FORECAST" ? "Salvar previsão?" : "Salvar mensalidade?",
+      `${effect}\n\n${termsNotice} Os demais lançamentos serão mantidos.`);
   }
   function saveAgenda(applyMonth: boolean) {
     if (!editor.agenda?.canEdit) return;
@@ -81,6 +86,8 @@ function EditorForm({ editor, period, api, onSaved, onReload }: {
   return <>
     <View style={styles.infoCard}>
       <Text style={styles.sectionTitle}>{editor.kind === "FORECAST" ? "Previsão mensal" : "Mensalidade"}</Text>
+      <Text style={styles.cardMeta}>{termsNotice}</Text>
+      <Text style={styles.cardMeta}>{editor.kind === "FORECAST" ? "Só lançar a mensalidade cria uma pendência." : "O pagamento e os demais lançamentos serão mantidos."}</Text>
       <Text style={styles.formLabel}>VALOR</Text>
       <TextInput accessibilityLabel="Valor mensal" value={amount} onChangeText={setAmount} editable={!disabled} inputMode="decimal" style={styles.formInput} />
       <Text style={styles.formLabel}>DIA DO VENCIMENTO</Text>
@@ -90,7 +97,7 @@ function EditorForm({ editor, period, api, onSaved, onReload }: {
         <Text style={styles.badgeText}>{item.label}</Text>
       </Pressable>)}</View>
       <Pressable accessibilityRole="button" disabled={disabled} onPress={() => saveFinance(editor.kind === "PAYMENT" ? "UPDATE" : "FORECAST")} style={[styles.submitButton, disabled && styles.submitButtonDisabled]}><Text style={styles.submitButtonText}>{editor.kind === "PAYMENT" ? "Salvar mensalidade" : "Salvar previsão"}</Text></Pressable>
-      {editor.kind === "FORECAST" && <Pressable accessibilityRole="button" disabled={disabled} onPress={() => saveFinance("CREATE")} style={[styles.submitButton, disabled && styles.submitButtonDisabled]}><Text style={styles.submitButtonText}>Lançar somente este mês</Text></Pressable>}
+      {editor.kind === "FORECAST" && <Pressable accessibilityRole="button" disabled={disabled} onPress={() => saveFinance("CREATE")} style={[styles.submitButton, disabled && styles.submitButtonDisabled]}><Text style={styles.submitButtonText}>Lançar mensalidade</Text></Pressable>}
     </View>
     {editor.agenda && <View style={styles.infoCard}>
       <Text style={styles.sectionTitle}>Horário das aulas</Text>
@@ -133,7 +140,14 @@ export function AdminFinanceEditorScreen({ client, onBack, name, ...period }: Pr
       <Pressable accessibilityRole="button" onPress={() => void reload()} style={styles.loadMore}><Text style={styles.loadMoreText}>Tentar novamente</Text></Pressable>
     </View> : query.data ? <EditorForm key={`${query.data.version}-${query.data.agenda?.version}-${revision}`} editor={query.data} period={period} api={api} onReload={() => void reload()} onSaved={async (message) => {
       setNotice(message);
-      await Promise.all([cache.invalidateQueries({ queryKey: ["admin-finance"] }), cache.invalidateQueries({ queryKey: ["admin-finance-payment"] }), cache.invalidateQueries({ queryKey: ["admin-agenda"] })]);
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["admin-finance"] }),
+        cache.invalidateQueries({ queryKey: ["admin-finance-payment"] }),
+        cache.invalidateQueries({ queryKey: ["admin-finance-period-candidates"] }),
+        // O mês atual é recarregado abaixo. Os outros meses podem herdar este ajuste.
+        cache.invalidateQueries({ queryKey: ["admin-finance-editor", period.studentId], refetchType: "none" }),
+        cache.invalidateQueries({ queryKey: ["admin-agenda"] }),
+      ]);
       await reload();
     }} /> : null}
   </ScrollView></SafeAreaView>;
